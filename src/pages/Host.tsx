@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { COURSES, courseName, type CourseId } from "../lib/courses";
 import { supabase } from "../lib/supabase";
 import { OPTION_COLORS, OPTION_SHAPES, useCountdown, useLiveSession } from "../lib/live";
 import type { Answer, LiveSession, Question, Quiz, Team } from "../lib/types";
@@ -7,15 +8,23 @@ import type { Answer, LiveSession, Question, Quiz, Team } from "../lib/types";
 export default function Host() {
   const { live, refresh } = useLiveSession();
   const [teams, setTeams] = useState<Team[]>([]);
+  const quizId = live?.quiz_id;
 
+  // Placar com as equipes da turma do quiz no ar (cada matéria tem o seu semestre ativo).
   useEffect(() => {
-    supabase
-      .from("teams")
-      .select("*, semesters!inner(is_active)")
-      .eq("semesters.is_active", true)
-      .order("name")
-      .then(({ data }) => setTeams((data as Team[]) ?? []));
-  }, []);
+    setTeams([]);
+    if (!quizId) return;
+    let cancelled = false;
+    (async () => {
+      const { data: quiz } = await supabase.from("quizzes").select("semester_id").eq("id", quizId).single();
+      if (!quiz || cancelled) return;
+      const { data } = await supabase.from("teams").select("*").eq("semester_id", quiz.semester_id).order("name");
+      if (!cancelled) setTeams((data as Team[]) ?? []);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [quizId]);
 
   if (live === undefined) return <p className="center muted">Carregando…</p>;
 
@@ -37,16 +46,23 @@ export default function Host() {
   );
 }
 
-function QuizPicker({ onOpened }: { onOpened: () => void }) {
-  const [quizzes, setQuizzes] = useState<Quiz[]>([]);
+type QuizWithCourse = Quiz & { semesters: { course: CourseId } };
 
+function QuizPicker({ onOpened }: { onOpened: () => void }) {
+  const [quizzes, setQuizzes] = useState<QuizWithCourse[]>([]);
+
+  // Quizzes das turmas ativas das duas matérias, agrupados por matéria.
   useEffect(() => {
     supabase
       .from("quizzes")
-      .select("*, semesters!inner(is_active)")
+      .select("*, semesters!inner(is_active, course)")
       .eq("semesters.is_active", true)
       .order("created_at", { ascending: false })
-      .then(({ data }) => setQuizzes((data as Quiz[]) ?? []));
+      .then(({ data }) => {
+        const list = (data as QuizWithCourse[]) ?? [];
+        const order = (q: QuizWithCourse) => COURSES.findIndex((c) => c.id === q.semesters.course);
+        setQuizzes(list.sort((a, b) => order(a) - order(b)));
+      });
   }, []);
 
   async function open(quizId: string) {
@@ -65,7 +81,7 @@ function QuizPicker({ onOpened }: { onOpened: () => void }) {
       )}
       {quizzes.map((q) => (
         <button key={q.id} onClick={() => open(q.id)}>
-          Abrir sala: {q.title}
+          Abrir sala: {q.title} <span className="muted">({courseName(q.semesters.course)})</span>
         </button>
       ))}
     </section>

@@ -1,15 +1,20 @@
 import { useEffect, useState } from "react";
+import type { CourseId } from "./courses";
 import { supabase } from "./supabase";
 import type { Standing } from "./types";
 
-export function useStandings(pollSeconds = 10) {
+/** Ranking do semestre ativo de uma matéria, atualizado a cada `pollSeconds`. */
+export function useStandings(course: CourseId, pollSeconds = 10) {
   const [standings, setStandings] = useState<Standing[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    // Troca de matéria: limpa antes, para não mostrar as equipes da outra enquanto carrega.
+    setStandings([]);
+    setError(null);
     const load = async () => {
-      const { data, error } = await supabase.rpc("get_standings");
+      const { data, error } = await supabase.rpc("get_standings", { p_course: course });
       if (cancelled) return;
       if (error) setError(error.message);
       else {
@@ -23,7 +28,7 @@ export function useStandings(pollSeconds = 10) {
       cancelled = true;
       window.clearInterval(id);
     };
-  }, [pollSeconds]);
+  }, [course, pollSeconds]);
 
   return { standings, error };
 }
@@ -34,4 +39,21 @@ export function logoUrl(logo: string | null) {
   if (/^https?:\/\//.test(logo)) return logo;
   const file = logo.includes(".") ? logo : `${logo}.png`;
   return `${import.meta.env.BASE_URL}logos/${file}`;
+}
+
+export interface Roster {
+  names: string[];
+  /** Integrantes cadastrados sem nome. */
+  unnamed: number;
+}
+
+/** Nomes dos integrantes de uma equipe de uma turma ativa. Os e-mails não saem do banco. */
+export async function fetchRoster(teamId: string): Promise<Roster> {
+  const { data, error } = await supabase.rpc("get_team_members", { p_team: teamId });
+  if (error) throw error;
+  const rows = data as { name: string | null }[];
+  return {
+    names: rows.map((r) => r.name).filter((n): n is string => !!n),
+    unnamed: rows.filter((r) => !r.name).length,
+  };
 }

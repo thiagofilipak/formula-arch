@@ -1,3 +1,5 @@
+import type { CourseId } from "./courses";
+
 export type SessionStatus = "lobby" | "question" | "reveal" | "finished";
 export type QuestionKind = "choice" | "text";
 
@@ -5,6 +7,7 @@ export interface Semester {
   id: string;
   name: string;
   is_active: boolean;
+  course: CourseId;
 }
 
 export interface Team {
@@ -21,6 +24,7 @@ export interface TeamMember {
   id: string;
   team_id: string;
   email: string;
+  name: string | null;
 }
 
 export interface Standing {

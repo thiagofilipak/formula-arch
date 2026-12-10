@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import { COURSES, courseName, useCourse, type CourseId } from "../lib/courses";
 import { supabase, INSTITUTION_DOMAIN } from "../lib/supabase";
 import type { Question, QuestionKind, Quiz, Semester, Team, TeamMember } from "../lib/types";
 
 export default function Admin() {
+  const [course, setCourse] = useCourse();
   const [semesters, setSemesters] = useState<Semester[]>([]);
 
   const load = useCallback(async () => {
@@ -15,7 +17,9 @@ export default function Admin() {
     load();
   }, [load]);
 
-  const active = semesters.find((s) => s.is_active);
+  // Cada matéria tem os seus semestres e o seu semestre ativo.
+  const ofCourse = semesters.filter((s) => s.course === course);
+  const active = ofCourse.find((s) => s.is_active);
 
   return (
     <main className="admin stack">
@@ -26,7 +30,14 @@ export default function Admin() {
           Sair
         </button>
       </nav>
-      <Semesters semesters={semesters} onChanged={load} />
+      <div className="row wrap">
+        {COURSES.map((c) => (
+          <button key={c.id} className={c.id === course ? undefined : "secondary"} onClick={() => setCourse(c.id)}>
+            {c.name}
+          </button>
+        ))}
+      </div>
+      <Semesters course={course} semesters={ofCourse} onChanged={load} />
       {active && (
         <>
           <Teams semester={active} />
@@ -39,26 +50,27 @@ export default function Admin() {
 
 // ---------------------------------------------------------------------------
 
-function Semesters({ semesters, onChanged }: { semesters: Semester[]; onChanged: () => void }) {
+function Semesters(props: { course: CourseId; semesters: Semester[]; onChanged: () => void }) {
+  const { course, semesters, onChanged } = props;
   const [name, setName] = useState("");
 
   async function create(e: FormEvent) {
     e.preventDefault();
-    await supabase.from("semesters").insert({ name });
+    await supabase.from("semesters").insert({ name, course });
     setName("");
     onChanged();
   }
 
   async function activate(id: string) {
-    // Desativa primeiro por causa do índice único de semestre ativo.
-    await supabase.from("semesters").update({ is_active: false }).eq("is_active", true);
+    // Desativa primeiro o ativo desta matéria, por causa do índice único (um ativo por matéria).
+    await supabase.from("semesters").update({ is_active: false }).eq("is_active", true).eq("course", course);
     await supabase.from("semesters").update({ is_active: true }).eq("id", id);
     onChanged();
   }
 
   return (
     <section className="stack">
-      <h1>Semestres</h1>
+      <h1>Semestres — {courseName(course)}</h1>
       <ul className="plain">
         {semesters.map((s) => (
           <li key={s.id} className="row">
@@ -115,19 +127,43 @@ function Teams({ semester }: { semester: Semester }) {
   );
 }
 
+const EMAIL = /[^\s<>,;]+@[^\s<>,;]+/g;
+
+/**
+ * Um integrante por linha: o e-mail e o nome, em qualquer ordem ("maria@... Maria Silva").
+ * Uma linha com vários e-mails (lista colada) vira vários integrantes sem nome.
+ */
+function parseMembers(text: string) {
+  const members = new Map<string, string | null>();
+  for (const line of text.split("\n")) {
+    const emails = line.match(EMAIL) ?? [];
+    if (emails.length !== 1) {
+      emails.forEach((email) => members.set(email.toLowerCase(), null));
+      continue;
+    }
+    const name = line.replace(emails[0], " ").replace(/[<>,;]/g, " ").replace(/\s+/g, " ").trim();
+    members.set(emails[0].toLowerCase(), name || null);
+  }
+  return members;
+}
+
+const memberLines = (members: TeamMember[]) =>
+  members.map((m) => (m.name ? `${m.email} ${m.name}` : m.email)).join("\n");
+
 function TeamEditor(props: { team: Team; members: TeamMember[]; onChanged: () => void }) {
   const { team, members, onChanged } = props;
   const [draft, setDraft] = useState(team);
-  const [emails, setEmails] = useState(members.map((m) => m.email).join("\n"));
+  const [memberText, setMemberText] = useState(memberLines(members));
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => setDraft(team), [team]);
-  useEffect(() => setEmails(members.map((m) => m.email).join("\n")), [members]);
+  useEffect(() => setMemberText(memberLines(members)), [members]);
 
   async function save(e: FormEvent) {
     e.preventDefault();
     setMessage(null);
-    const list = [...new Set(emails.split(/[\s,;]+/).map((s) => s.trim().toLowerCase()).filter(Boolean))];
+    const parsed = parseMembers(memberText);
+    const list = [...parsed.keys()];
     const invalid = list.filter((em) => !em.endsWith(INSTITUTION_DOMAIN));
     if (invalid.length) {
       setMessage(`E-mails fora do domínio: ${invalid.join(", ")}`);
@@ -152,13 +188,23 @@ function TeamEditor(props: { team: Team; members: TeamMember[]; onChanged: () =>
     const current = members.map((m) => m.email);
     const removed = current.filter((em) => !list.includes(em));
     const added = list.filter((em) => !current.includes(em));
+    const renamed = members.filter((m) => parsed.has(m.email) && parsed.get(m.email) !== (m.name ?? null));
     if (removed.length) {
       await supabase.from("team_members").delete().eq("team_id", team.id).in("email", removed);
     }
+    const renameErrors = await Promise.all(
+      renamed.map((m) => supabase.from("team_members").update({ name: parsed.get(m.email) }).eq("id", m.id)),
+    );
+    const renameError = renameErrors.find((r) => r.error)?.error;
+    if (renameError) {
+      setMessage(renameError.message);
+      onChanged();
+      return;
+    }
     if (added.length) {
-      const { error } = await supabase
-        .from("team_members")
-        .insert(added.map((email) => ({ email, team_id: team.id, semester_id: team.semester_id })));
+      const { error } = await supabase.from("team_members").insert(
+        added.map((email) => ({ email, name: parsed.get(email), team_id: team.id, semester_id: team.semester_id })),
+      );
       if (error) {
         setMessage(
           error.code === "23505" ? "Algum desses e-mails já está em outra equipe." : error.message,
@@ -217,8 +263,13 @@ function TeamEditor(props: { team: Team; members: TeamMember[]; onChanged: () =>
         </label>
       </div>
       <label>
-        E-mails dos integrantes (um por linha)
-        <textarea rows={4} value={emails} onChange={(e) => setEmails(e.target.value)} />
+        Integrantes (um por linha: e-mail e nome; o nome aparece no ranking, o e-mail não)
+        <textarea
+          rows={4}
+          placeholder={`maria.silva${INSTITUTION_DOMAIN} Maria Silva`}
+          value={memberText}
+          onChange={(e) => setMemberText(e.target.value)}
+        />
       </label>
       <div className="row">
         <button>Salvar</button>

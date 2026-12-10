@@ -208,14 +208,36 @@ body[data-page="home"] { background: var(--home-paper); color: var(--home-ink); 
 .home-standings { grid-column: 9 / span 4; }
 .home-standings h2 { margin: 0; font-size: 40px; line-height: 1; }
 .home-standings ol { list-style: none; margin: 14px 0 0; padding: 0; border-top: 1px solid var(--ink); }
-.home-standings li {
+/* Escolha da matéria: a ativa fica com o fundo invertido. */
+.course-toggle { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.course-toggle button {
+  all: unset;
+  box-sizing: border-box;
+  padding: 3px 8px;
+  border: 1px solid var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+}
+.course-toggle button[aria-selected="true"] { background: var(--ink); color: var(--paper); }
+.course-toggle button:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px; }
+.course-short { display: none; }
+.home-standings ol > li { border-bottom: 1px dashed var(--ink); }
+/* A linha da equipe é um botão: clicar mostra os integrantes. */
+.team-row {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
   display: grid;
-  grid-template-columns: 2.2em 10px minmax(0, 1fr) auto 6.5em;
+  grid-template-columns: 2.2em 10px minmax(0, 1fr) auto 6.5em 1ch;
   align-items: center;
   gap: 10px;
   padding: 7px 0;
-  border-bottom: 1px dashed var(--ink);
+  cursor: pointer;
 }
+.team-row:hover .name { text-decoration: underline; text-underline-offset: 3px; }
+.team-row:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px; }
+.roster { list-style: none; margin: 0; padding: 0 0 8px calc(2.2em + 20px); }
+.roster li { padding: 1px 0; }
 .home-standings .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-standings .pts { text-align: right; font-variant-numeric: tabular-nums; }
 .home-standings li.leader .pts { font-weight: 600; }
@@ -264,7 +286,10 @@ body[data-page="home"] { background: var(--home-paper); color: var(--home-ink); 
   .home-scene { height: 30svh; }
   .home-scene pre { font-size: 4px; }
   .home-standings h2 { font-size: 30px; }
-  .home-standings li { padding: 5px 0; font-size: 12px; }
+  .home-standings ol { font-size: 12px; }
+  .course-long { display: none; }
+  .course-short { display: inline; }
+  .team-row { padding: 5px 0; }
   .home-foot { grid-template-columns: 1fr; gap: 12px; padding: 10px var(--gutter) 14px; }
   .home-how, .home-music { grid-column: 1; }
   .home-how h2 { margin: 2px 0 6px; font-size: 4vh; }

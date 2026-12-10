@@ -22,13 +22,29 @@ interface MyAnswer {
 export default function Play() {
   const [team, setTeam] = useState<MyTeam | null | undefined>(undefined);
   const { live } = useLiveSession();
+  const sessionId = live?.id;
 
+  // A equipe é a da turma do quiz no ar: o aluno pode estar nas duas matérias.
   useEffect(() => {
-    supabase.rpc("my_team").then(({ data }) => setTeam((data as MyTeam[] | null)?.[0] ?? null));
-  }, []);
+    setTeam(undefined);
+    if (!sessionId) return;
+    let cancelled = false;
+    supabase.rpc("my_team", { p_session: sessionId }).then(({ data }) => {
+      if (!cancelled) setTeam((data as MyTeam[] | null)?.[0] ?? null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId]);
 
-  if (team === undefined || live === undefined) return <p className="center muted">Carregando…</p>;
-  if (team === null) return <NotInTeam />;
+  if (live === undefined) return <p className="center muted">Carregando…</p>;
+  // Nenhuma partida ainda: não dá para saber a turma, então só espera.
+  if (live === null) return <Waiting />;
+  if (team === undefined) return <p className="center muted">Carregando…</p>;
+  if (team === null) {
+    // A última partida já acabou e era de outra turma: o aluno só espera a próxima.
+    return live.status === "finished" ? <Waiting /> : <NotInTeam />;
+  }
 
   return (
     <div className="play" style={{ borderTopColor: team.color }}>
@@ -193,10 +209,18 @@ function QuestionView({ live }: { live: LiveSession }) {
   );
 }
 
+function Waiting() {
+  return (
+    <div className="play">
+      <p className="center big">Aguardando o professor começar…</p>
+    </div>
+  );
+}
+
 function NotInTeam() {
   return (
     <main className="narrow stack">
-      <p>Seu e-mail ainda não está em nenhuma equipe deste semestre. Fale com o professor.</p>
+      <p>Seu e-mail ainda não está em nenhuma equipe da turma deste quiz. Fale com o professor.</p>
       <button className="link" onClick={() => supabase.auth.signOut()}>
         Sair
       </button>

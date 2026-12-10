@@ -1,8 +1,9 @@
 # Arquiztetura
 
-Quiz ao vivo por equipes (estilo Kahoot) e ranking do semestre para História da Arquitetura.
+Quiz ao vivo por equipes (estilo Kahoot) e ranking do semestre para duas matérias na mesma plataforma:
+História da Arquitetura e Arquitetura Brasileira.
 
-- **`#/`**: ranking público com a pista de corrida
+- **`#/`**: ranking público, com a escolha da matéria e as obras em 3D desenhadas em ASCII
 - **`#/jogar`**: tela do aluno no celular (login com e-mail institucional)
 - **`#/telao`**: tela do professor para projetar e controlar o quiz
 - **`#/admin`**: semestres, equipes, integrantes e perguntas
@@ -27,7 +28,8 @@ O gabarito e a correção ficam no banco: o aluno nunca recebe a resposta certa 
 ### 1. Supabase
 
 1. Crie um projeto em supabase.com (o plano gratuito basta).
-2. **SQL Editor**: cole e rode todo o arquivo `supabase/migrations/0001_schema.sql`.
+2. **SQL Editor**: cole e rode os arquivos de `supabase/migrations`, em ordem
+   (`0001_schema.sql`, `0002_member_names.sql`, `0003_courses.sql`). Se alguns já rodaram antes, rode só os seguintes.
 3. Cadastre seu e-mail de professor como admin:
    ```sql
    insert into admins (email) values ('seu.email@fag.edu.br');
@@ -58,8 +60,13 @@ npm run dev
 
 ## Todo semestre
 
-Em `#/admin`: crie o semestre, ative-o, crie as equipes e cole os e-mails dos integrantes (um por linha).
-O ranking e os quizzes mostram só o semestre ativo, e os anteriores continuam guardados.
+Em `#/admin`, para cada matéria (os botões no topo): crie o semestre, ative-o, crie as equipes e cole os integrantes,
+um por linha, com e-mail e nome (ex.: `maria.silva@minha.fag.edu.br Maria Silva`). No ranking, clicar numa equipe
+mostra os nomes; os e-mails nunca aparecem. Cada matéria tem o seu semestre ativo; os anteriores continuam guardados.
+
+Um aluno pode estar nas duas matérias, com uma equipe em cada: no quiz, ele joga pela equipe da turma do quiz que está no ar.
+O telão lista os quizzes das duas matérias. Para abrir o ranking já numa matéria (no telão, por exemplo),
+use `#/?materia=brasileira` ou `#/?materia=historia`.
 
 Para trazer pontos de fora do quiz (como os da planilha antiga), use o campo **Pontos extras** da equipe.
 

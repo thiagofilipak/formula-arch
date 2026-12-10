@@ -4,7 +4,8 @@ import AsciiStage from "../components/AsciiStage";
 import DissolveText from "../components/DissolveText";
 import DitherBand from "../components/DitherBand";
 import { WORKS } from "../lib/ascii";
-import { useStandings } from "../lib/standings";
+import { COURSES, useCourse } from "../lib/courses";
+import { fetchRoster, useStandings, type Roster } from "../lib/standings";
 import { useTheme } from "../lib/theme";
 
 const WORK_SECONDS = 9;
@@ -19,9 +20,28 @@ function spotifyEmbed(url: string) {
   return `https://open.spotify.com/embed${path}?theme=0`;
 }
 
+/** Lista de integrantes de uma equipe: ainda carregando, com erro, ou os nomes. */
+type RosterState = "loading" | "error" | Roster;
+
 export default function Ranking() {
-  const { standings, error } = useStandings();
+  const [course, setCourse] = useCourse();
+  const { standings, error } = useStandings(course);
   const topPoints = standings[0]?.points;
+  // Clicar numa equipe mostra os integrantes; uma aberta por vez, para a página continuar cabendo.
+  const [openTeam, setOpenTeam] = useState<string | null>(null);
+  const [rosters, setRosters] = useState<Record<string, RosterState>>({});
+
+  function toggleTeam(teamId: string) {
+    if (openTeam === teamId) return setOpenTeam(null);
+    setOpenTeam(teamId);
+    const known = rosters[teamId];
+    if (known && known !== "error") return;
+    setRosters((r) => ({ ...r, [teamId]: "loading" }));
+    fetchRoster(teamId).then(
+      (roster) => setRosters((r) => ({ ...r, [teamId]: roster })),
+      () => setRosters((r) => ({ ...r, [teamId]: "error" })),
+    );
+  }
   const [workIndex, setWorkIndex] = useState(0);
   const work = WORKS[workIndex];
   const { theme, toggle } = useTheme();
@@ -50,7 +70,7 @@ export default function Ranking() {
           <span className="pixel-square" />
           arquiztetura
         </Link>
-        <span className="home-nav-item home-nav-info">história da arquitetura</span>
+        <span className="home-nav-item home-nav-info">prof. thiago filipak</span>
         <button type="button" className="home-nav-item home-nav-theme" onClick={toggle}>
           [ {theme === "dark" ? "claro" : "escuro"} ]
         </button>
@@ -80,19 +100,42 @@ export default function Ranking() {
 
         <section className="home-standings">
           <h2>ranking</h2>
-          <div className="soft">semestre ativo</div>
+          <div className="course-toggle" role="tablist" aria-label="matéria">
+            {COURSES.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                role="tab"
+                aria-selected={c.id === course}
+                onClick={() => {
+                  setCourse(c.id);
+                  setOpenTeam(null);
+                }}
+              >
+                <span className="course-long">{c.name}</span>
+                <span className="course-short">{c.short}</span>
+              </button>
+            ))}
+          </div>
           {error && <p className="soft">ranking indisponível no momento</p>}
           <ol>
-            {standings.map((s, i) => (
-              <li key={s.team_id} className={s.points === topPoints ? "leader" : undefined}>
-                <span className="soft">{String(i + 1).padStart(2, "0")}</span>
-                <span className="pixel-square" style={{ background: s.color }} />
-                <span className="name">{s.name}</span>
-                <span className="soft">{s.tag}</span>
-                {/* Só o líder mostra a pontuação, para manter o suspense. */}
-                <span className="pts">{s.points === topPoints ? `${s.points} pts` : "?? pts"}</span>
-              </li>
-            ))}
+            {standings.map((s, i) => {
+              const open = openTeam === s.team_id;
+              return (
+                <li key={s.team_id} className={s.points === topPoints ? "leader" : undefined}>
+                  <button type="button" className="team-row" aria-expanded={open} onClick={() => toggleTeam(s.team_id)}>
+                    <span className="soft">{String(i + 1).padStart(2, "0")}</span>
+                    <span className="pixel-square" style={{ background: s.color }} />
+                    <span className="name">{s.name}</span>
+                    <span className="soft">{s.tag}</span>
+                    {/* Só o líder mostra a pontuação, para manter o suspense. */}
+                    <span className="pts">{s.points === topPoints ? `${s.points} pts` : "?? pts"}</span>
+                    <span className="soft">{open ? "−" : "+"}</span>
+                  </button>
+                  {open && <TeamRoster roster={rosters[s.team_id]} />}
+                </li>
+              );
+            })}
           </ol>
         </section>
       </main>
@@ -121,5 +164,23 @@ export default function Ranking() {
         </section>
       </footer>
     </div>
+  );
+}
+
+/** Integrantes em árvore: ├ para cada nome, └ no último. */
+function TeamRoster({ roster }: { roster: RosterState | undefined }) {
+  if (!roster || roster === "loading") return <p className="roster soft">carregando…</p>;
+  if (roster === "error") return <p className="roster soft">não foi possível carregar os integrantes</p>;
+  const lines = [...roster.names];
+  if (roster.unnamed) lines.push(`+${roster.unnamed} sem nome cadastrado`);
+  if (!lines.length) return <p className="roster soft">nenhum integrante cadastrado</p>;
+  return (
+    <ul className="roster">
+      {lines.map((line, i) => (
+        <li key={i} className={roster.unnamed && i === lines.length - 1 ? "soft" : undefined}>
+          <span className="soft">{i === lines.length - 1 ? "└" : "├"}</span> {line}
+        </li>
+      ))}
+    </ul>
   );
 }
