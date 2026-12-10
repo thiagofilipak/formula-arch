@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import DitherBand from "../components/DitherBand";
+import Shape from "../components/Shape";
+import SitePage from "../components/SitePage";
 import { supabase } from "../lib/supabase";
-import { OPTION_COLORS, OPTION_SHAPES, useCountdown, useLiveSession } from "../lib/live";
+import { optionStyle, useCountdown, useLiveSession } from "../lib/live";
 import type { CurrentQuestion, LiveSession } from "../lib/types";
 
 interface MyTeam {
@@ -37,39 +40,49 @@ export default function Play() {
     };
   }, [sessionId]);
 
-  if (live === undefined) return <p className="center muted">Carregando…</p>;
+  let body: ReactNode;
+  if (live === undefined || (live && team === undefined)) body = <Loading />;
   // Nenhuma partida ainda: não dá para saber a turma, então só espera.
-  if (live === null) return <Waiting />;
-  if (team === undefined) return <p className="center muted">Carregando…</p>;
-  if (team === null) {
-    // A última partida já acabou e era de outra turma: o aluno só espera a próxima.
-    return live.status === "finished" ? <Waiting /> : <NotInTeam />;
-  }
+  else if (live === null) body = <Waiting />;
+  // A última partida já acabou e era de outra turma: o aluno só espera a próxima.
+  else if (!team) body = live.status === "finished" ? <Waiting /> : <NotInTeam />;
+  else
+    body = (
+      <>
+        <header className="play-team">
+          <span className="pixel-square" style={{ background: team.color }} />
+          <span>{team.name}</span>
+          <span className="soft">{team.tag}</span>
+        </header>
+        <PlayBody live={live} />
+      </>
+    );
 
   return (
-    <div className="play" style={{ borderTopColor: team.color }}>
-      <header className="play-header">
-        <span className="dot" style={{ background: team.color }} />
-        <strong>{team.name}</strong>
-        <span className="muted">({team.tag})</span>
-      </header>
-      <PlayBody live={live} />
-    </div>
+    <SitePage
+      className="play-page"
+      action={
+        <button type="button" onClick={() => supabase.auth.signOut()}>
+          sair
+        </button>
+      }
+    >
+      <main className="play-main">{body}</main>
+      <DitherBand pixel={3} className="site-dither" />
+    </SitePage>
   );
 }
 
-function PlayBody({ live }: { live: LiveSession | null }) {
-  if (!live || live.status === "lobby") {
-    return <p className="center big">Aguardando o professor começar…</p>;
-  }
+function PlayBody({ live }: { live: LiveSession }) {
+  if (live.status === "lobby") return <Waiting />;
   if (live.status === "finished") {
     return (
-      <div className="center stack">
-        <p className="big">Quiz encerrado!</p>
-        <Link to="/" className="button">
-          Ver ranking
+      <Status title="fim do quiz">
+        <p className="soft">os pontos já entraram no ranking.</p>
+        <Link to="/" className="site-button">
+          [ ver ranking → ]
         </Link>
-      </div>
+      </Status>
     );
   }
   // A key força recarregar tudo quando muda a pergunta ou o status.
@@ -105,7 +118,8 @@ function QuestionView({ live }: { live: LiveSession }) {
     return () => window.clearInterval(id);
   }, [live.status, answer, loadAnswer]);
 
-  const remaining = useCountdown(question?.started_at ?? null, question?.time_limit_seconds ?? 0, offset);
+  const limit = question?.time_limit_seconds ?? 0;
+  const remaining = useCountdown(question?.started_at ?? null, limit, offset);
 
   async function submit(choice: number | null, textAnswer: string | null) {
     setBusy(true);
@@ -117,113 +131,149 @@ function QuestionView({ live }: { live: LiveSession }) {
     });
     setBusy(false);
     if (error) setMessage(error.message);
-    else if (data === "too_late" || data === "closed") setMessage("Tempo esgotado.");
-    else if (data === "invalid") setMessage("Resposta inválida.");
+    else if (data === "too_late" || data === "closed") setMessage("tempo esgotado.");
+    else if (data === "invalid") setMessage("resposta inválida.");
     await loadAnswer();
   }
 
-  if (!question) return <p className="center muted">Carregando pergunta…</p>;
+  if (!question) return <Loading />;
 
-  const header = (
-    <div className="play-question-header">
-      <span className="muted">
-        Pergunta {question.number}/{question.total}
+  const meta = (
+    <div className="play-meta">
+      <span className="soft">
+        pergunta {String(question.number).padStart(2, "0")}/{String(question.total).padStart(2, "0")}
       </span>
-      {live.status === "question" && <span className="timer">{Math.ceil(remaining)}s</span>}
+      {live.status === "question" && !answer && <span className="play-timer">{Math.ceil(remaining)}</span>}
     </div>
   );
 
   if (live.status === "reveal") {
     return (
-      <div className="stack">
-        {header}
+      <>
+        {meta}
         {!answer ? (
-          <p className="center big">Sua equipe não respondeu.</p>
+          <Status title="sem resposta">
+            <p className="soft">sua equipe não respondeu a tempo.</p>
+          </Status>
         ) : answer.is_correct ? (
-          <p className="center big correct">Acertou! +{answer.points}</p>
+          <Status title="acertou" inverted>
+            <p>+{answer.points} pts</p>
+          </Status>
         ) : (
-          <p className="center big wrong">Errou.</p>
+          <Status title="errou">
+            <p className="soft">fica para a próxima.</p>
+          </Status>
         )}
-        <p className="center muted">Olhe o telão para a resposta certa.</p>
-      </div>
+        <p className="soft">olhe o telão para a resposta certa.</p>
+      </>
     );
   }
 
   if (answer) {
     return (
-      <div className="stack">
-        {header}
-        <p className="center big">Resposta enviada!</p>
-        <p className="center muted">
-          {answer.choice !== null
-            ? `${OPTION_SHAPES[answer.choice]} ${question.options[answer.choice]}`
-            : `“${answer.text_answer}”`}
-          <br />
-          por {answer.answered_by}
-        </p>
-      </div>
+      <>
+        {meta}
+        <Status title="enviada">
+          <div className="play-chosen">
+            {answer.choice !== null ? (
+              <>
+                <span className="play-shape" style={optionStyle(answer.choice)}>
+                  <Shape index={answer.choice} />
+                </span>
+                {question.options[answer.choice]}
+              </>
+            ) : (
+              `“${answer.text_answer}”`
+            )}
+          </div>
+          <p className="soft">por {answer.answered_by}. agora é esperar o tempo acabar.</p>
+        </Status>
+      </>
     );
   }
 
   const timeUp = remaining <= 0;
 
   return (
-    <div className="stack">
-      {header}
-      <p className="prompt">{question.prompt}</p>
+    <>
+      {meta}
+      {/* Tempo restante: a parte cheia encolhe; o que já passou fica pontilhado. */}
+      <div className="play-timebar" aria-hidden="true">
+        <div style={{ width: `${limit ? Math.max(0, Math.min(1, remaining / limit)) * 100 : 0}%` }} />
+      </div>
+      <p className="play-prompt">{question.prompt}</p>
       {question.kind === "choice" ? (
-        <div className="option-grid">
+        <div className="play-options">
           {question.options.map((opt, i) => (
             <button
               key={i}
-              className="option"
-              style={{ background: OPTION_COLORS[i % OPTION_COLORS.length] }}
+              className="play-option"
+              style={optionStyle(i)}
               disabled={busy || timeUp}
               onClick={() => submit(i, null)}
             >
-              <span>{OPTION_SHAPES[i % OPTION_SHAPES.length]}</span> {opt}
+              <span className="play-shape">
+                <Shape index={i} />
+              </span>
+              <span>{opt}</span>
             </button>
           ))}
         </div>
       ) : (
         <form
-          className="stack"
+          className="site-form"
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
             submit(null, text);
           }}
         >
-          <input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Sua resposta"
-            autoFocus
-            disabled={busy || timeUp}
-          />
-          <button disabled={busy || timeUp || !text.trim()}>Enviar</button>
+          <label className="site-field">
+            sua resposta
+            <input value={text} onChange={(e) => setText(e.target.value)} autoFocus disabled={busy || timeUp} />
+          </label>
+          <button className="site-button" disabled={busy || timeUp || !text.trim()}>
+            [ enviar → ]
+          </button>
         </form>
       )}
-      {timeUp && <p className="center muted">Tempo esgotado.</p>}
-      {message && <p className="error center">{message}</p>}
-    </div>
+      {timeUp && <p className="soft">tempo esgotado.</p>}
+      {message && <p className="site-error">! {message}</p>}
+    </>
+  );
+}
+
+/** Estado grande, com o título em pixel; `inverted` destaca (ex.: acertou). */
+function Status(props: { title: string; inverted?: boolean; children?: ReactNode }) {
+  return (
+    <section className={props.inverted ? "play-status inverted" : "play-status"}>
+      <h1>{props.title}</h1>
+      {props.children}
+    </section>
+  );
+}
+
+function Loading() {
+  return (
+    <p className="soft">
+      <span className="pixel-square blinking" /> carregando…
+    </p>
   );
 }
 
 function Waiting() {
   return (
-    <div className="play">
-      <p className="center big">Aguardando o professor começar…</p>
-    </div>
+    <Status title="aguardando">
+      <p className="soft">
+        <span className="pixel-square blinking" /> o professor ainda não começou o quiz. deixe esta tela aberta.
+      </p>
+    </Status>
   );
 }
 
 function NotInTeam() {
   return (
-    <main className="narrow stack">
-      <p>Seu e-mail ainda não está em nenhuma equipe da turma deste quiz. Fale com o professor.</p>
-      <button className="link" onClick={() => supabase.auth.signOut()}>
-        Sair
-      </button>
-    </main>
+    <Status title="sem equipe">
+      <p className="soft">seu e-mail ainda não está em nenhuma equipe da turma deste quiz. fale com o professor.</p>
+    </Status>
   );
 }

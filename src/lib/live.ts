@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { supabase } from "./supabase";
 import type { LiveSession } from "./types";
 
@@ -56,5 +56,12 @@ export function useCountdown(startedAt: string | null, limitSeconds: number, clo
   return remaining;
 }
 
+/**
+ * Cor de cada alternativa: a única cor do site fora das equipes, igual no telão e no celular,
+ * junto com a forma (▲ ◆ ● ■ ★ ⬟, em components/Shape) e a posição.
+ */
 export const OPTION_COLORS = ["#e21b3c", "#1368ce", "#d89e00", "#26890c", "#864cbf", "#0aa3a3"];
-export const OPTION_SHAPES = ["▲", "◆", "●", "■", "★", "⬟"];
+
+/** Estilo que entrega a cor da alternativa ao CSS (var(--option)). */
+export const optionStyle = (index: number) =>
+  ({ "--option": OPTION_COLORS[index % OPTION_COLORS.length] }) as CSSProperties;

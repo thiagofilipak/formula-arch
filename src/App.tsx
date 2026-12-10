@@ -6,6 +6,7 @@ import Login from "./pages/Login";
 import Play from "./pages/Play";
 import Host from "./pages/Host";
 import Admin from "./pages/Admin";
+import { SiteLoading, SiteMessage } from "./components/SitePage";
 
 // HashRouter porque o GitHub Pages não sabe redirecionar rotas para o index.html.
 export default function App() {
@@ -25,7 +26,7 @@ export default function App() {
 
 function RequireLogin({ children }: { children: ReactNode }) {
   const session = useAuth();
-  if (session === undefined) return <p className="center muted">Carregando…</p>;
+  if (session === undefined) return <SiteLoading />;
   if (session === null) return <Navigate to="/entrar" replace />;
   return <>{children}</>;
 }
@@ -33,8 +34,8 @@ function RequireLogin({ children }: { children: ReactNode }) {
 function RequireAdmin({ children }: { children: ReactNode }) {
   const session = useAuth();
   const isAdmin = useIsAdmin(session);
-  if (session === undefined || isAdmin === undefined) return <p className="center muted">Carregando…</p>;
+  if (session === undefined || isAdmin === undefined) return <SiteLoading />;
   if (session === null) return <Navigate to="/entrar" replace />;
-  if (!isAdmin) return <p className="center">Esta área é só do professor.</p>;
+  if (!isAdmin) return <SiteMessage>esta área é só do professor.</SiteMessage>;
   return <>{children}</>;
 }

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import Shape from "../components/Shape";
+import SitePage from "../components/SitePage";
+import { optionStyle } from "../lib/live";
 import { COURSES, courseName, useCourse, type CourseId } from "../lib/courses";
 import { supabase, INSTITUTION_DOMAIN } from "../lib/supabase";
 import type { Question, QuestionKind, Quiz, Semester, Team, TeamMember } from "../lib/types";
@@ -22,29 +25,29 @@ export default function Admin() {
   const active = ofCourse.find((s) => s.is_active);
 
   return (
-    <main className="admin stack">
-      <nav className="row">
-        <Link to="/telao">Telão</Link>
-        <Link to="/">Ranking</Link>
-        <button className="link" onClick={() => supabase.auth.signOut()}>
-          Sair
-        </button>
-      </nav>
-      <div className="row wrap">
-        {COURSES.map((c) => (
-          <button key={c.id} className={c.id === course ? undefined : "secondary"} onClick={() => setCourse(c.id)}>
-            {c.name}
+    <SitePage className="admin-page" action={<Link to="/telao">telão</Link>}>
+      <main className="admin-main site-ui stack">
+        <div className="row spread">
+          <div className="course-toggle" role="tablist" aria-label="matéria">
+            {COURSES.map((c) => (
+              <button key={c.id} type="button" role="tab" aria-selected={c.id === course} onClick={() => setCourse(c.id)}>
+                {c.name}
+              </button>
+            ))}
+          </div>
+          <button className="link" onClick={() => supabase.auth.signOut()}>
+            sair
           </button>
-        ))}
-      </div>
-      <Semesters course={course} semesters={ofCourse} onChanged={load} />
-      {active && (
-        <>
-          <Teams semester={active} />
-          <Quizzes semester={active} />
-        </>
-      )}
-    </main>
+        </div>
+        <Semesters course={course} semesters={ofCourse} onChanged={load} />
+        {active && (
+          <>
+            <Teams semester={active} />
+            <Quizzes semester={active} />
+          </>
+        )}
+      </main>
+    </SitePage>
   );
 }
 
@@ -317,7 +320,7 @@ function Quizzes({ semester }: { semester: Semester }) {
         {quizzes.map((q) => (
           <li key={q.id}>
             <button className={selected === q.id ? "" : "secondary"} onClick={() => setSelected(q.id)}>
-              {q.title}
+              <span className="content">{q.title}</span>
             </button>
           </li>
         ))}
@@ -451,6 +454,9 @@ function QuestionEditor(props: {
         <div className="stack">
           {draft.options.map((opt, i) => (
             <label key={i} className="row">
+              <span className="option-chip" style={optionStyle(i)}>
+                <Shape index={i} />
+              </span>
               <input
                 type="radio"
                 name={`correct-${question.id}`}

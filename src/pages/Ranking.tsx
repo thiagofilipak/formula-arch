@@ -3,10 +3,10 @@ import { Link } from "react-router-dom";
 import AsciiStage from "../components/AsciiStage";
 import DissolveText from "../components/DissolveText";
 import DitherBand from "../components/DitherBand";
+import SitePage from "../components/SitePage";
 import { WORKS } from "../lib/ascii";
 import { COURSES, useCourse } from "../lib/courses";
 import { fetchRoster, useStandings, type Roster } from "../lib/standings";
-import { useTheme } from "../lib/theme";
 
 const WORK_SECONDS = 9;
 /** Link para sugerir obras. Enquanto for null, "sugira aqui!" aparece sem link. */
@@ -44,15 +44,7 @@ export default function Ranking() {
   }
   const [workIndex, setWorkIndex] = useState(0);
   const work = WORKS[workIndex];
-  const { theme, toggle } = useTheme();
 
-  // A home tem fundo claro; as outras telas continuam no tema escuro.
-  useEffect(() => {
-    document.body.dataset.page = "home";
-    return () => {
-      delete document.body.dataset.page;
-    };
-  }, []);
 
   // Troca de obra de tempos em tempos, menos enquanto alguém está olhando ou girando a obra.
   const paused = useRef(false);
@@ -64,22 +56,15 @@ export default function Ranking() {
   }, []);
 
   return (
-    <div className="home">
-      <nav className="home-nav">
-        <Link to="/" className="home-nav-item home-nav-brand">
-          <span className="pixel-square" />
-          arquiztetura
-        </Link>
-        <span className="home-nav-item home-nav-info">prof. thiago filipak</span>
-        <button type="button" className="home-nav-item home-nav-theme" onClick={toggle}>
-          [ {theme === "dark" ? "claro" : "escuro"} ]
-        </button>
-        <Link to="/jogar" className="home-nav-item home-nav-play">
+    <SitePage
+      className="home"
+      action={
+        <Link to="/jogar">
           <span className="pixel-square blinking" />
           jogar
         </Link>
-      </nav>
-
+      }
+    >
       <main className="home-board">
         <figure
           className="home-figure"
@@ -140,7 +125,7 @@ export default function Ranking() {
         </section>
       </main>
 
-      <DitherBand key={theme} pixel={3} className="home-dither" />
+      <DitherBand pixel={3} className="home-dither" />
 
       <footer className="home-foot">
         {/* Provisório: aqui vai a explicação de como o site e o quiz funcionam. */}
@@ -163,7 +148,7 @@ export default function Ranking() {
           />
         </section>
       </footer>
-    </div>
+    </SitePage>
   );
 }
 

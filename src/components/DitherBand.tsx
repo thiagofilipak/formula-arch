@@ -31,7 +31,13 @@ export default function DitherBand({ pixel = 4, className }: { pixel?: number; c
     draw();
     const observer = new ResizeObserver(draw);
     observer.observe(canvas);
-    return () => observer.disconnect();
+    // Troca de tema (data-theme no <html>): redesenha com a cor nova.
+    const themeObserver = new MutationObserver(draw);
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => {
+      observer.disconnect();
+      themeObserver.disconnect();
+    };
   }, [pixel]);
 
   return <canvas ref={ref} className={className} aria-hidden="true" />;

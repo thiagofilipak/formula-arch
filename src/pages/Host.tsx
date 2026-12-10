@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import Shape from "../components/Shape";
+import SitePage, { SiteLoading } from "../components/SitePage";
 import { COURSES, courseName, type CourseId } from "../lib/courses";
 import { supabase } from "../lib/supabase";
-import { OPTION_COLORS, OPTION_SHAPES, useCountdown, useLiveSession } from "../lib/live";
+import { optionStyle, useCountdown, useLiveSession } from "../lib/live";
 import type { Answer, LiveSession, Question, Quiz, Team } from "../lib/types";
+
+const pad = (n: number) => String(n).padStart(2, "0");
 
 export default function Host() {
   const { live, refresh } = useLiveSession();
@@ -26,23 +30,21 @@ export default function Host() {
     };
   }, [quizId]);
 
-  if (live === undefined) return <p className="center muted">Carregando…</p>;
+  if (live === undefined) return <SiteLoading />;
 
   return (
-    <div className="host">
-      <nav className="host-nav">
-        <Link to="/admin">Admin</Link>
-        <Link to="/">Ranking</Link>
-      </nav>
-      {!live || live.status === "finished" ? (
-        <>
-          {live && <SessionScoreboard live={live} teams={teams} title="Resultado do quiz" />}
-          <QuizPicker onOpened={refresh} />
-        </>
-      ) : (
-        <LiveHost live={live} teams={teams} />
-      )}
-    </div>
+    <SitePage className="host-page" action={<Link to="/admin">admin</Link>}>
+      <main className="host-main site-ui">
+        {!live || live.status === "finished" ? (
+          <>
+            {live && <SessionScoreboard live={live} teams={teams} title="resultado do quiz" />}
+            <QuizPicker onOpened={refresh} />
+          </>
+        ) : (
+          <LiveHost live={live} teams={teams} />
+        )}
+      </main>
+    </SitePage>
   );
 }
 
@@ -72,18 +74,22 @@ function QuizPicker({ onOpened }: { onOpened: () => void }) {
   }
 
   return (
-    <section className="stack">
-      <h1>Escolha o quiz</h1>
+    <section className="host-section">
+      <h1>escolha o quiz</h1>
       {quizzes.length === 0 && (
         <p className="muted">
-          Nenhum quiz neste semestre. Crie um no <Link to="/admin">admin</Link>.
+          nenhum quiz nas turmas ativas. crie um no <Link to="/admin">admin</Link>.
         </p>
       )}
-      {quizzes.map((q) => (
-        <button key={q.id} onClick={() => open(q.id)}>
-          Abrir sala: {q.title} <span className="muted">({courseName(q.semesters.course)})</span>
-        </button>
-      ))}
+      <ul className="host-quizzes">
+        {quizzes.map((q) => (
+          <li key={q.id}>
+            <span className="content">{q.title}</span>
+            <span className="muted">{courseName(q.semesters.course)}</span>
+            <button onClick={() => open(q.id)}>[ abrir sala → ]</button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -130,67 +136,89 @@ function LiveHost({ live, teams }: { live: LiveSession; teams: Team[] }) {
   const question = questions[index];
   const current = answers.filter((a) => a.question_id === question?.id);
   const isLast = index === questions.length - 1;
+  const asking = live.status === "question";
 
   const next = () => supabase.rpc("host_next", { p_session: live.id });
-  const reveal = () => supabase.rpc("host_reveal", { p_session: live.id });
+  const reveal = useCallback(() => supabase.rpc("host_reveal", { p_session: live.id }), [live.id]);
   const finish = () => supabase.rpc("host_finish", { p_session: live.id });
+
+  const limit = question?.time_limit_seconds ?? 0;
+  const remaining = useCountdown(asking ? live.question_started_at : null, limit);
+
+  // Revela sozinho quando o tempo acaba ou todas as equipes respondem (uma vez por pergunta).
+  const revealed = useRef<string | null>(null);
+  useEffect(() => {
+    if (!asking || !question || revealed.current === question.id) return;
+    const allAnswered = teams.length > 0 && current.length >= teams.length;
+    if (remaining <= 0 || allAnswered) {
+      revealed.current = question.id;
+      reveal();
+    }
+  }, [asking, question, remaining, current.length, teams.length, reveal]);
 
   if (live.status === "lobby") {
     const joinUrl = `${window.location.origin}${import.meta.env.BASE_URL}#/jogar`;
     return (
-      <section className="stack center">
-        <h1>Entre pelo celular</h1>
-        <p className="big">{joinUrl}</p>
+      <section className="host-lobby">
+        <div className="muted">sala aberta</div>
+        <h1>entre pelo celular</h1>
+        <p className="host-url">{joinUrl}</p>
         <p className="muted">
           {teams.length} equipes · {questions.length} perguntas
         </p>
         <div className="row">
           <button onClick={next} disabled={questions.length === 0}>
-            Começar quiz
+            [ começar quiz → ]
           </button>
           <button className="secondary" onClick={finish}>
-            Cancelar
+            cancelar
           </button>
         </div>
       </section>
     );
   }
 
-  if (!question) return <p className="center muted">Carregando pergunta…</p>;
+  if (!question) {
+    return (
+      <p className="muted">
+        <span className="pixel-square blinking" /> carregando pergunta…
+      </p>
+    );
+  }
 
   return (
-    <section className="stack">
-      <div className="row spread">
+    <section className="host-question">
+      <div className="host-meta">
         <span className="muted">
-          Pergunta {index + 1}/{questions.length}
+          pergunta {pad(index + 1)}/{pad(questions.length)}
         </span>
-        {live.status === "question" && (
-          <HostTimer
-            key={question.id}
-            live={live}
-            question={question}
-            answered={current.length}
-            totalTeams={teams.length}
-            onDone={reveal}
-          />
+        {asking && (
+          <span className="muted">
+            {current.length}/{teams.length} responderam
+          </span>
         )}
+        {asking && <span className="host-timer">{Math.ceil(remaining)}</span>}
       </div>
+      {asking && (
+        <div className="play-timebar" aria-hidden="true">
+          <div style={{ width: `${limit ? Math.max(0, Math.min(1, remaining / limit)) * 100 : 0}%` }} />
+        </div>
+      )}
 
-      <h1 className="host-prompt">{question.prompt}</h1>
+      <p className="host-prompt content">{question.prompt}</p>
 
       {question.kind === "choice" && (
-        <div className="option-grid">
+        <div className="host-options">
           {question.options.map((opt, i) => {
             const count = current.filter((a) => a.choice === i).length;
             const dim = live.status === "reveal" && i !== question.correct_option;
             return (
-              <div
-                key={i}
-                className="option"
-                style={{ background: OPTION_COLORS[i % OPTION_COLORS.length], opacity: dim ? 0.35 : 1 }}
-              >
-                <span>{OPTION_SHAPES[i % OPTION_SHAPES.length]}</span> {opt}
-                {live.status === "reveal" && <strong className="count">{count}</strong>}
+              <div key={i} className={dim ? "host-option dim" : "host-option"} style={optionStyle(i)}>
+                <span className="host-shape">
+                  <Shape index={i} />
+                </span>
+                <span className="content">{opt}</span>
+                {live.status === "reveal" && <strong className="host-count">{count}</strong>}
               </div>
             );
           })}
@@ -201,15 +229,15 @@ function LiveHost({ live, teams }: { live: LiveSession; teams: Team[] }) {
         <TextAnswers question={question} answers={current} teams={teams} onChanged={loadAnswers} />
       )}
 
-      {live.status === "question" ? (
+      {asking ? (
         <div className="row">
-          <button onClick={reveal}>Revelar agora</button>
+          <button onClick={reveal}>[ revelar agora ]</button>
         </div>
       ) : (
         <>
-          <SessionScoreboard live={live} teams={teams} answers={answers} title="Placar do quiz" />
+          <SessionScoreboard live={live} teams={teams} answers={answers} title="placar do quiz" />
           <div className="row">
-            <button onClick={next}>{isLast ? "Encerrar quiz" : "Próxima pergunta"}</button>
+            <button onClick={next}>{isLast ? "[ encerrar quiz ]" : "[ próxima pergunta → ]"}</button>
           </div>
         </>
       )}
@@ -217,39 +245,9 @@ function LiveHost({ live, teams }: { live: LiveSession; teams: Team[] }) {
   );
 }
 
-/** Mostra o tempo e revela sozinho quando o tempo acaba ou todas as equipes respondem. */
-function HostTimer(props: {
-  live: LiveSession;
-  question: Question;
-  answered: number;
-  totalTeams: number;
-  onDone: () => void;
-}) {
-  const { live, question, answered, totalTeams, onDone } = props;
-  const remaining = useCountdown(live.question_started_at, question.time_limit_seconds);
-  const done = useRef(false);
-
-  useEffect(() => {
-    const allAnswered = totalTeams > 0 && answered >= totalTeams;
-    if (!done.current && (remaining <= 0 || allAnswered)) {
-      done.current = true;
-      onDone();
-    }
-  }, [remaining, answered, totalTeams, onDone]);
-
-  return (
-    <span className="row">
-      <span className="muted">
-        {answered}/{totalTeams} responderam
-      </span>
-      <span className="timer">{Math.ceil(remaining)}s</span>
-    </span>
-  );
-}
-
 function TextAnswers(props: { question: Question; answers: Answer[]; teams: Team[]; onChanged: () => void }) {
   const { question, answers, teams, onChanged } = props;
-  const teamName = (id: string) => teams.find((t) => t.id === id)?.name ?? "?";
+  const team = (id: string) => teams.find((t) => t.id === id);
 
   async function toggle(a: Answer) {
     await supabase.rpc("host_set_correct", { p_answer: a.id, p_correct: !a.is_correct });
@@ -257,17 +255,21 @@ function TextAnswers(props: { question: Question; answers: Answer[]; teams: Team
   }
 
   return (
-    <div className="stack">
-      <p className="muted">Aceitas: {question.accepted_answers.join(" · ") || "—"}</p>
-      <ul className="text-answers">
+    <div className="host-section">
+      <p className="muted">
+        aceitas: <span className="content">{question.accepted_answers.join(" · ") || "—"}</span>
+      </p>
+      <ul className="board">
         {answers.map((a) => (
-          <li key={a.id} className={a.is_correct ? "correct" : "wrong"}>
-            <span className="grow">
-              <strong>{teamName(a.team_id)}:</strong> {a.text_answer}
+          <li key={a.id}>
+            <span className="muted">{a.is_correct ? "✓" : "×"}</span>
+            <span className="pixel-square" style={{ background: team(a.team_id)?.color }} />
+            <span className="name">
+              {team(a.team_id)?.name ?? "?"}: <span className="content">{a.text_answer}</span>
             </span>
-            <span>{a.points} pts</span>
+            <span className="pts">{a.points} pts</span>
             <button className="secondary" onClick={() => toggle(a)}>
-              {a.is_correct ? "Marcar errada" : "Marcar certa"}
+              {a.is_correct ? "marcar errada" : "marcar certa"}
             </button>
           </li>
         ))}
@@ -302,15 +304,16 @@ function SessionScoreboard(props: { live: LiveSession; teams: Team[]; answers?: 
   );
 
   return (
-    <section>
+    <section className="host-section">
       <h2>{title}</h2>
-      <ol className="standings-list">
+      <ol className="board">
         {rows.map((r, i) => (
           <li key={r.team.id}>
-            <span className="rank">{i + 1}</span>
-            <span className="dot" style={{ background: r.team.color }} />
-            <span className="grow">{r.team.name}</span>
-            <span>{r.points} pts</span>
+            <span className="muted">{pad(i + 1)}</span>
+            <span className="pixel-square" style={{ background: r.team.color }} />
+            <span className="name">{r.team.name}</span>
+            <span className="muted">{r.team.tag}</span>
+            <span className="pts">{r.points} pts</span>
           </li>
         ))}
       </ol>
