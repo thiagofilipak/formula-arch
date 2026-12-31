@@ -62,7 +62,7 @@ O bloco no rodapé da home é a constante `ALBUM` em `src/pages/Ranking.tsx` (li
 ### 1. Supabase
 
 1. Crie um projeto em supabase.com (o plano gratuito basta).
-2. Aplique os arquivos de `supabase/migrations`, em ordem (`0001` a `0012`). Pelo **SQL Editor** (cole um por vez)
+2. Aplique os arquivos de `supabase/migrations`, em ordem (`0001` a `0013`). Pelo **SQL Editor** (cole um por vez)
    ou, com a CLI, `npx supabase link --project-ref <ref>` e `npx supabase db push --remote`.
    Se alguns já rodaram antes, rode só os seguintes.
 3. Cadastre seu e-mail de professor como admin:
@@ -130,6 +130,11 @@ O navegador mostra o endereço do Supabase e a chave `publishable`: isso é inev
    (`get_standings`, `get_team_members`, `get_hall_of_fame`).
 3. **Funções SECURITY DEFINER** para tudo o que o aluno faz (responder, escolher rival), cada uma checando quem chama.
 4. **Login só com e-mail da FAG** (código por e-mail), e o `service_role` nunca vai para o navegador nem para o repositório.
+5. **Nada do resultado sai do banco enquanto a pergunta está aberta** (`0013`): a resposta certa só vem na revelação, o tempo e os pontos são
+   calculados no servidor, a primeira resposta da equipe vale, e o ranking público só soma perguntas já reveladas.
+   Regra para funções novas: toda função pública ou de aluno precisa checar `live_sessions.status` antes de devolver qualquer dado da pergunta atual.
+6. **Contas sem e-mail não existem** (`enable_anonymous_sign_ins = false`) e trocar o e-mail exige confirmação nos dois endereços
+   (declarado em `supabase/config.toml`; confira com `npx supabase config diff`).
 
 Ao criar uma tabela nova, conceda de propósito só o necessário (`grant select ... to authenticated`) e ligue o RLS.
 Para conferir: rode `npx supabase db advisors --type security --linked`. Os avisos "SECURITY DEFINER executável" das funções da API são esperados.

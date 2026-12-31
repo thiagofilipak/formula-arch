@@ -4,6 +4,14 @@ project_id = "arquiztetura"
 [auth]
 site_url = "https://arquiztetura.xyz/"
 additional_redirect_urls = ["https://arquiztetura.xyz/", "https://www.arquiztetura.xyz/", "http://localhost:5173/"]
+# Sem contas anônimas: todo login tem de ter e-mail (é o e-mail que identifica o aluno e o admin).
+enable_anonymous_sign_ins = false
+
+# Trocar o e-mail da conta exige confirmar nos dois endereços; e toda conta nova confirma o e-mail
+# (ninguém assume o e-mail de outra pessoa, nem o do admin).
+[auth.email]
+double_confirm_changes = true
+enable_confirmations = true
 
 # E-mail pelo Resend, com o domínio arquiztetura.xyz. A senha é uma chave do Resend só de envio,
 # lida da variável SMTP_PASS (fica em .env.local, fora do git).
