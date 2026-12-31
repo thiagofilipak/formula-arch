@@ -40,7 +40,7 @@ export const MODIFIERS = [
   {
     id: "roulette",
     name: "roleta russa",
-    rule: "uma pergunta é sorteada em segredo e vale 5x. ninguém sabe qual é até ela abrir, então não dá para segurar o esforço.",
+    rule: "uma pergunta é sorteada em segredo e vale 5x. ninguém sabe qual é até ela abrir.",
   },
 ] as const;
 
