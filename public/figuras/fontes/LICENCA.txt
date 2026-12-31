@@ -1,0 +1,5 @@
+Geist Mono e Geist Pixel são fontes da família Geist (Vercel), distribuídas sob a SIL Open Font License 1.1.
+Podem ser usadas, copiadas e redistribuídas livremente, inclusive em materiais de aula, desde que a licença
+acompanhe a distribuição e as fontes não sejam vendidas isoladamente.
+Texto completo da licença e código-fonte: https://github.com/vercel/geist-font
+Os arquivos .ttf desta pasta são a conversão direta dos .woff2 usados no site, sem alteração de desenho.

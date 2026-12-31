@@ -120,6 +120,19 @@ cada uma uma grade 16x16 pintada com a cor do time. No admin, em cada equipe (e 
 há um seletor de ícone; ele fica em `teams.logo` como `icon:<id>` e aparece no ranking, no telão, no celular,
 nos confrontos e no hall da fama. Para criar mais um, acrescente uma entrada (16 linhas de 16 caracteres, `#` é pixel).
 
+## E-mail de login e figuras para slides
+
+O código de entrada chega por e-mail (modelo em `supabase/templates/codigo.html`, usado em `confirmation` e `magic_link`
+no `config.toml`). O visual segue o do site: o MASP em ASCII, Geist Pixel/Mono, papel e tinta, faixa pontilhada, com
+versão para tema escuro. As imagens ficam em `public/email/` e são servidas de `https://arquiztetura.xyz/email/`, então
+**o site precisa ser publicado antes de enviar o modelo** (`npx supabase config push --yes`). O código é texto real,
+selecionável, nunca imagem.
+
+`public/figuras/` guarda o kit para slides: as cinco obras (inteira e recorte, em tinta e papel, com fundo transparente),
+marca, títulos, faixa pontilhada, as fontes (`.ttf` e `.woff2`), uma galeria (`/figuras/`), um guia de estilo
+(`ESTILO.md`) e o pacote `kit-slides.zip` com tudo isso junto, para anexar numa conversa com o Claude ao montar as apresentações. Tudo é gerado por `tools/figuras/` com o mesmo motor
+ASCII da home; veja `tools/figuras/LEIAME.md` para gerar de novo.
+
 ## Segurança
 
 O navegador mostra o endereço do Supabase e a chave `publishable`: isso é inevitável e não é segredo. O que protege os dados é o banco, em camadas:
