@@ -196,16 +196,21 @@ function LiveHost({ live, teams }: { live: LiveSession; teams: Team[] }) {
   const limit = question?.time_limit_seconds ?? 0;
   const remaining = useCountdown(asking ? live.question_started_at : null, limit);
 
+  // Relâmpago: a equipe que enviou primeiro leva a pergunta.
+  const lightning = live.modifier === "lightning";
+  const winner = lightning && current.length > 0 ? (teams.find((t) => t.id === current[0].team_id)?.name ?? "uma equipe") : null;
+
   // Revela sozinho quando o tempo acaba ou todas as equipes respondem (uma vez por pergunta).
   const revealed = useRef<string | null>(null);
   useEffect(() => {
     if (!asking || !question || revealed.current === question.id) return;
-    const allAnswered = teams.length > 0 && current.length >= teams.length;
+    // Relâmpago: a primeira resposta fecha a pergunta para todo mundo, então não há mais o que esperar.
+    const allAnswered = live.modifier === "lightning" ? current.length >= 1 : teams.length > 0 && current.length >= teams.length;
     if (remaining <= 0 || allAnswered) {
       revealed.current = question.id;
       reveal();
     }
-  }, [asking, question, remaining, current.length, teams.length, reveal]);
+  }, [asking, question, remaining, current.length, teams.length, live.modifier, reveal]);
 
   if (live.status === "lobby") {
     const joinUrl = `${window.location.origin}${import.meta.env.BASE_URL}#/jogar`;
@@ -260,8 +265,11 @@ function LiveHost({ live, teams }: { live: LiveSession; teams: Team[] }) {
         </span>
         {asking && (
           <span className="muted">
-            {current.length}/{teams.length} responderam
+            {lightning ? (winner ? `${winner} respondeu primeiro` : "vale a primeira resposta") : `${current.length}/${teams.length} responderam`}
           </span>
+        )}
+        {lightning && live.status === "reveal" && (
+          <span className="muted">{winner ? `levou a pergunta: ${winner}` : "ninguém respondeu"}</span>
         )}
         {asking && <span className="host-timer">{Math.ceil(remaining)}</span>}
       </div>

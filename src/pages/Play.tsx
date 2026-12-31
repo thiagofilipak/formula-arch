@@ -202,11 +202,18 @@ function QuestionView({ live }: { live: LiveSession }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  // Relâmpago: nome da equipe que levou a pergunta (se não foi a minha, a minha fica de fora).
+  const [taken, setTaken] = useState<string | null>(null);
+  const lightning = live.modifier === "lightning";
 
   const loadAnswer = useCallback(async () => {
     const { data } = await supabase.rpc("my_answer", { p_session: live.id });
     setAnswer((data as MyAnswer[] | null)?.[0] ?? null);
-  }, [live.id]);
+    if (lightning) {
+      const { data: winner } = await supabase.rpc("lightning_winner", { p_session: live.id });
+      setTaken((winner as string | null) ?? null);
+    }
+  }, [live.id, lightning]);
 
   useEffect(() => {
     supabase.rpc("get_current_question", { p_session: live.id }).then(({ data }) => {
@@ -237,6 +244,7 @@ function QuestionView({ live }: { live: LiveSession }) {
     });
     setBusy(false);
     if (error) setMessage(error.message);
+    else if (data === "taken") setMessage(null); // a tela "tarde demais" aparece sozinha, com o nome de quem levou
     else if (data === "too_late" || data === "closed") setMessage("tempo esgotado.");
     else if (data === "invalid") setMessage("resposta inválida.");
     await loadAnswer();
@@ -249,7 +257,7 @@ function QuestionView({ live }: { live: LiveSession }) {
       <span className="soft">
         pergunta {String(question.number).padStart(2, "0")}/{String(question.total).padStart(2, "0")}
       </span>
-      {live.status === "question" && !answer && <span className="play-timer">{Math.ceil(remaining)}</span>}
+      {live.status === "question" && !answer && !taken && <span className="play-timer">{Math.ceil(remaining)}</span>}
     </div>
   );
 
@@ -258,8 +266,10 @@ function QuestionView({ live }: { live: LiveSession }) {
       <>
         {meta}
         {!answer ? (
-          <Status title="sem resposta">
-            <p className="soft">sua equipe não respondeu a tempo.</p>
+          <Status title={taken ? "tarde demais" : "sem resposta"}>
+            <p className="soft">
+              {taken ? `a equipe ${taken} respondeu primeiro.` : "sua equipe não respondeu a tempo."}
+            </p>
           </Status>
         ) : (
           <Status title={answer.is_correct ? "acertou" : "errou"} inverted={(answer.points ?? 0) > 0}>
@@ -274,6 +284,18 @@ function QuestionView({ live }: { live: LiveSession }) {
           </Status>
         )}
         <p className="soft">olhe o telão para a resposta certa.</p>
+      </>
+    );
+  }
+
+  // Relâmpago: outra equipe foi mais rápida e a pergunta já tem dona.
+  if (!answer && taken) {
+    return (
+      <>
+        {meta}
+        <Status title="tarde demais">
+          <p className="soft">a equipe {taken} respondeu primeiro. aguarde a próxima pergunta.</p>
+        </Status>
       </>
     );
   }
@@ -295,7 +317,9 @@ function QuestionView({ live }: { live: LiveSession }) {
               `“${answer.text_answer}”`
             )}
           </div>
-          <p className="soft">por {answer.answered_by}. agora é esperar o tempo acabar.</p>
+          <p className="soft">
+            por {answer.answered_by}. {lightning ? "a pergunta é da sua equipe. agora é esperar a revelação." : "agora é esperar o tempo acabar."}
+          </p>
         </Status>
       </>
     );
