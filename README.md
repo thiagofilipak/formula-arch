@@ -82,13 +82,17 @@ O bloco no rodapé da home é a constante `ALBUM` em `src/pages/Ranking.tsx` (li
 2. **Settings → Secrets and variables → Actions**: crie `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`
    (ficam em Supabase → Project Settings → API). A chave anon é pública por natureza: quem protege os dados são as regras do banco.
 3. Cada push na `main` publica o site.
+4. **Domínio próprio** (`arquiztetura.xyz`): em **Settings → Pages → Custom domain**, informe o domínio e marque **Enforce HTTPS**
+   quando o certificado ficar pronto. No DNS (Vercel), a raiz tem quatro registros `A` (`185.199.108.153` a `.111.153`) e quatro `AAAA`
+   (`2606:50c0:8000::153` a `8003::153`), e `www` é um `CNAME` para `thiagofilipak.github.io`. Os registros do Resend (e-mail) ficam
+   em subdomínios (`send`, `rsend`, `resend._domainkey`) e não se misturam com os do site. O Vite serve tudo na raiz (`base: "/"`).
 
 ### 3. Rodar localmente
 
 ```bash
 cp .env.example .env   # preencha com os dados do Supabase
 npm install
-npm run dev
+npm run dev   # abre em http://localhost:5173/
 ```
 
 ## Todo semestre

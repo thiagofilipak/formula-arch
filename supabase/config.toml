@@ -2,8 +2,8 @@
 project_id = "arquiztetura"
 
 [auth]
-site_url = "https://thiagofilipak.github.io/formula-arch/"
-additional_redirect_urls = ["http://localhost:5173/formula-arch/"]
+site_url = "https://arquiztetura.xyz/"
+additional_redirect_urls = ["https://arquiztetura.xyz/", "https://www.arquiztetura.xyz/", "http://localhost:5173/"]
 
 # E-mail pelo Resend, com o domínio arquiztetura.xyz. A senha é uma chave do Resend só de envio,
 # lida da variável SMTP_PASS (fica em .env.local, fora do git).
