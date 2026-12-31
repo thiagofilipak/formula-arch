@@ -168,7 +168,11 @@ function LiveHost({ live, teams }: { live: LiveSession; teams: Team[] }) {
   }
   const next = () => act("host_next");
   const finish = () => act("host_finish");
-  const reveal = useCallback(() => supabase.rpc("host_reveal", { p_session: live.id }), [live.id]);
+  // O cliente do Supabase só envia o pedido quando alguém espera a resposta: sem o await, nada vai ao servidor.
+  const reveal = useCallback(async () => {
+    const { error } = await supabase.rpc("host_reveal", { p_session: live.id });
+    if (error) alert(error.message);
+  }, [live.id]);
 
   const limit = question?.time_limit_seconds ?? 0;
   const remaining = useCountdown(asking ? live.question_started_at : null, limit);
