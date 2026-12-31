@@ -1,9 +1,26 @@
 import { useState, type FormEvent } from "react";
+import type { AuthError } from "@supabase/supabase-js";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import DitherBand from "../components/DitherBand";
 import SitePage from "../components/SitePage";
 import { supabase, INSTITUTION_DOMAIN } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
+
+/** Erros do Supabase vêm em inglês; aqui viram instruções claras para o aluno. */
+function sendCodeMessage(error: AuthError): string {
+  // O trigger de domínio no banco aparece como erro genérico do Supabase.
+  if (error.message.includes("Database error")) return `use seu e-mail institucional (${INSTITUTION_DOMAIN}).`;
+  // "you can only request this after 59 seconds": um código por minuto para cada e-mail.
+  const seconds = /after (\d+) seconds?/i.exec(error.message)?.[1];
+  if (seconds) return `espere ${seconds} segundos para pedir outro código. o primeiro ainda deve chegar.`;
+  if (isTooManyRequests(error)) return "muitos pedidos de código agora. espere alguns minutos e tente de novo.";
+  console.error(error);
+  return "não foi possível enviar o código agora. tente de novo em instantes.";
+}
+
+function isTooManyRequests(error: AuthError): boolean {
+  return error.status === 429 || error.code === "over_request_rate_limit" || error.code === "over_email_send_rate_limit";
+}
 
 export default function Login() {
   const session = useAuth();
@@ -23,12 +40,7 @@ export default function Login() {
     const { error } = await supabase.auth.signInWithOtp({ email: email.trim().toLowerCase() });
     setBusy(false);
     if (error) {
-      // O trigger de domínio no banco aparece aqui como erro genérico do Supabase.
-      setError(
-        error.message.includes("Database error")
-          ? `use seu e-mail institucional (${INSTITUTION_DOMAIN}).`
-          : error.message,
-      );
+      setError(sendCodeMessage(error));
       return;
     }
     setStep("code");
@@ -45,7 +57,11 @@ export default function Login() {
     });
     setBusy(false);
     if (error) {
-      setError("código inválido ou expirado.");
+      setError(
+        isTooManyRequests(error)
+          ? "muitas tentativas. espere alguns minutos e tente de novo."
+          : "código inválido ou expirado. o código vale 15 minutos; para pedir outro, use o link abaixo.",
+      );
       return;
     }
     navigate("/jogar", { replace: true });
@@ -60,7 +76,7 @@ export default function Login() {
           <p className="soft">
             {step === "email"
               ? `use seu e-mail institucional (${INSTITUTION_DOMAIN}). enviamos um código para você entrar.`
-              : `enviamos um código para ${email}. ele pode levar um minuto para chegar.`}
+              : `enviamos um código para ${email}. ele pode levar um minuto para chegar e vale por 15 minutos.`}
           </p>
         </section>
 
@@ -99,7 +115,7 @@ export default function Login() {
                 [ {busy ? "entrando…" : "entrar →"} ]
               </button>
               <button type="button" className="site-link" onClick={() => setStep("email")}>
-                trocar e-mail
+                pedir outro código ou trocar e-mail
               </button>
             </form>
           )}

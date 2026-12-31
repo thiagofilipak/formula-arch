@@ -12,6 +12,10 @@ enable_anonymous_sign_ins = false
 [auth.email]
 double_confirm_changes = true
 enable_confirmations = true
+# Código de 8 dígitos (só números: o Supabase não gera letras), válido por 15 minutos, um por minuto para cada e-mail.
+otp_length = 8
+otp_expiry = 900
+max_frequency = "1m"
 
 # E-mail pelo Resend, com o domínio arquiztetura.xyz. A senha é uma chave do Resend só de envio,
 # lida da variável SMTP_PASS (fica em .env.local, fora do git).
@@ -33,3 +37,12 @@ content_path = "./supabase/templates/codigo.html"
 [auth.email.template.magic_link]
 subject = "Seu código do Arquiztetura"
 content_path = "./supabase/templates/codigo.html"
+
+# Limites de uso da entrada. O padrão do Supabase (2 e-mails por hora) só deixaria entrar 2 alunos por hora.
+# Pensado para uma turma de ~26 entrando junta, possivelmente pela mesma rede (mesmo IP).
+# email_sent: e-mails de login por hora, no projeto todo. As duas seguintes valem por IP a cada 5 minutos:
+# sign_in_sign_ups = pedidos de código; token_verifications = códigos digitados.
+[auth.rate_limit]
+email_sent = 60
+sign_in_sign_ups = 70
+token_verifications = 70

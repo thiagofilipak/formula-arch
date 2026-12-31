@@ -149,5 +149,10 @@ O navegador mostra o endereço do Supabase e a chave `publishable`: isso é inev
 6. **Contas sem e-mail não existem** (`enable_anonymous_sign_ins = false`) e trocar o e-mail exige confirmação nos dois endereços
    (declarado em `supabase/config.toml`; confira com `npx supabase config diff`).
 
+7. **Código de entrada:** 8 dígitos (o Supabase só gera números), válido por 15 minutos, um por minuto para cada e-mail. Os limites de uso estão
+   em `[auth.rate_limit]` do `config.toml`: 60 e-mails de login por hora no projeto e 70 pedidos de código e 70 códigos digitados a cada 5 minutos por IP.
+   O padrão do Supabase (2 e-mails por hora) só deixaria entrar 2 alunos por hora. Se a turma passar de ~40 alunos juntos, aumente os três valores.
+   O plano gratuito do Resend também limita a 100 e-mails por dia.
+
 Ao criar uma tabela nova, conceda de propósito só o necessário (`grant select ... to authenticated`) e ligue o RLS.
 Para conferir: rode `npx supabase db advisors --type security --linked`. Os avisos "SECURITY DEFINER executável" das funções da API são esperados.
