@@ -3,16 +3,27 @@ import { Link } from "react-router-dom";
 import AsciiStage from "../components/AsciiStage";
 import DissolveText from "../components/DissolveText";
 import DitherBand from "../components/DitherBand";
+import ModifierIcon from "../components/ModifierIcon";
 import SitePage from "../components/SitePage";
+import TeamMark from "../components/TeamMark";
 import { WORKS } from "../lib/ascii";
 import { COURSES, useCourse } from "../lib/courses";
+import { MODIFIERS } from "../lib/modifiers";
 import { fetchRoster, useStandings, type Roster } from "../lib/standings";
 
 const WORK_SECONDS = 9;
 /** Link para sugerir obras. Enquanto for null, "sugira aqui!" aparece sem link. */
 const SUGGEST_URL: string | null = null;
-/** Música da semana: link de uma faixa, álbum ou playlist do Spotify. */
-const MUSIC_URL = "https://open.spotify.com/track/3FIuBxOxuQ6kYy8JO0gq2a"; // Construção, Chico Buarque
+/**
+ * Álbum da semana: o link de uma faixa, álbum ou playlist do Spotify e um texto curto sobre ele.
+ * Troque os dois por semana.
+ */
+const ALBUM = {
+  url: "https://open.spotify.com/track/3FIuBxOxuQ6kYy8JO0gq2a", // Construção, Chico Buarque
+  about:
+    "construção (1971), de chico buarque. a faixa que dá nome ao disco conta o último dia de um operário numa obra, " +
+    "em versos que se empilham como tijolos. boa conversa para a aula: quem constrói a cidade, e quem aparece nela?",
+};
 
 /** Link do Spotify (inclusive os /intl-pt/...) para o endereço do player embutido, no tema escuro. */
 function spotifyEmbed(url: string) {
@@ -110,7 +121,7 @@ export default function Ranking() {
                 <li key={s.team_id} className={s.points === topPoints ? "leader" : undefined}>
                   <button type="button" className="team-row" aria-expanded={open} onClick={() => toggleTeam(s.team_id)}>
                     <span className="soft">{String(i + 1).padStart(2, "0")}</span>
-                    <span className="pixel-square" style={{ background: s.color }} />
+                    <TeamMark logo={s.logo} color={s.color} />
                     <span className="name">{s.name}</span>
                     <span className="soft">{s.tag}</span>
                     {/* Só o líder mostra a pontuação, para manter o suspense. */}
@@ -128,20 +139,36 @@ export default function Ranking() {
       <DitherBand pixel={3} className="home-dither" />
 
       <footer className="home-foot">
-        {/* Provisório: aqui vai a explicação de como o site e o quiz funcionam. */}
         <section className="home-how">
           <div className="home-foot-label">como funciona</div>
-          <h2>em breve</h2>
-          <p>aqui vamos explicar o quiz: equipes, rodadas e pontuação.</p>
+          <h2>modificadores</h2>
+          <p>
+            toda semana o professor escolhe um modificador, que muda as regras da pontuação. ele aparece na tela do
+            quiz assim que a sala abre.
+          </p>
+          <ul className="modifier-list">
+            {MODIFIERS.map((m) => (
+              <li key={m.id}>
+                <ModifierIcon id={m.id} className="modifier-icon" />
+                <div>
+                  <strong>{m.name}</strong>
+                  <p>{m.rule}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
           <Link to="/jogar" className="home-cta">
             [ entrar no quiz → ]
           </Link>
         </section>
 
         <section className="home-music">
-          <div className="home-foot-label">música da semana</div>
+          <div className="home-foot-label">sobre o álbum</div>
+          <h2>álbum da semana</h2>
+          <p>{ALBUM.about}</p>
+          <div className="home-foot-label home-music-label">música da semana</div>
           <iframe
-            src={spotifyEmbed(MUSIC_URL)}
+            src={spotifyEmbed(ALBUM.url)}
             title="música da semana no spotify"
             loading="lazy"
             allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"

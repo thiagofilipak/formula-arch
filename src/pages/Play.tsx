@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import DitherBand from "../components/DitherBand";
+import Matchups from "../components/Matchups";
+import ModifierIcon from "../components/ModifierIcon";
 import Shape from "../components/Shape";
 import SitePage from "../components/SitePage";
+import TeamMark from "../components/TeamMark";
+import { activeModifier } from "../lib/modifiers";
 import { supabase } from "../lib/supabase";
 import { optionStyle, useCountdown, useLiveSession } from "../lib/live";
 import type { CurrentQuestion, LiveSession } from "../lib/types";
@@ -12,6 +16,7 @@ interface MyTeam {
   name: string;
   tag: string;
   color: string;
+  logo: string | null;
 }
 
 interface MyAnswer {
@@ -50,11 +55,12 @@ export default function Play() {
     body = (
       <>
         <header className="play-team">
-          <span className="pixel-square" style={{ background: team.color }} />
+          <TeamMark logo={team.logo} color={team.color} />
           <span>{team.name}</span>
           <span className="soft">{team.tag}</span>
         </header>
-        <PlayBody live={live} />
+        <ModifierBanner live={live} team={team} />
+        <PlayBody live={live} team={team} />
       </>
     );
 
@@ -73,8 +79,108 @@ export default function Play() {
   );
 }
 
-function PlayBody({ live }: { live: LiveSession }) {
-  if (live.status === "lobby") return <Waiting />;
+/** O modificador da partida, sempre à vista: ele muda como os pontos são contados. */
+function ModifierBanner({ live, team }: { live: LiveSession; team: MyTeam }) {
+  const m = activeModifier(live.modifier);
+  const [mult, setMult] = useState(1);
+  const asking = live.status === "question" || live.status === "reveal";
+
+  // Roleta russa: o 5x só aparece quando a pergunta sorteada abre.
+  useEffect(() => {
+    if (live.modifier !== "roulette" || !asking) return setMult(1);
+    supabase.rpc("question_multiplier", { p_session: live.id }).then(({ data }) => setMult(Number(data) || 1));
+  }, [live.modifier, asking, live.id, live.current_position]);
+
+  if (!m || live.status === "finished") return null;
+  const challenger = live.modifier === "challenger" && live.challenger_ids.includes(team.id);
+  return (
+    <aside className="modifier-badge">
+      <ModifierIcon id={m.id} className="modifier-icon" />
+      <span>
+        <strong>{m.name}</strong>
+        <br />
+        <span className="soft">{m.rule}</span>
+        {challenger && (
+          <>
+            <br />
+            <strong>sua equipe é a desafiante: pontos em dobro!</strong>
+          </>
+        )}
+        {mult > 1 && (
+          <>
+            <br />
+            <strong>esta pergunta vale {mult}x!</strong>
+          </>
+        )}
+      </span>
+    </aside>
+  );
+}
+
+interface RivalTeam {
+  id: string;
+  name: string;
+  tag: string;
+  color: string;
+  logo: string | null;
+}
+
+/** Arqui-inimigos: a equipe escolhe a rival na sala de espera; dá para trocar até o quiz começar. */
+function RivalPicker({ live }: { live: LiveSession }) {
+  const [candidates, setCandidates] = useState<RivalTeam[]>([]);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    supabase.rpc("rival_candidates", { p_session: live.id }).then(({ data }) => setCandidates((data as RivalTeam[]) ?? []));
+    supabase.rpc("my_rival", { p_session: live.id }).then(({ data }) => setChosen((data as RivalTeam[] | null)?.[0]?.id ?? null));
+  }, [live.id]);
+
+  async function choose(id: string) {
+    setMessage(null);
+    const { data, error } = await supabase.rpc("choose_rival", { p_session: live.id, p_rival: id });
+    if (error || data !== "ok") setMessage(data === "closed" ? "o quiz já começou." : "não foi possível escolher.");
+    else setChosen(id);
+  }
+
+  return (
+    <section className="rival-picker">
+      <h1>{chosen ? "rival escolhida" : "escolha sua rival"}</h1>
+      <ul>
+        {candidates.map((t) => (
+          <li key={t.id}>
+            <button type="button" aria-pressed={t.id === chosen} onClick={() => choose(t.id)}>
+              <TeamMark logo={t.logo} color={t.color} />
+              <span className="name">{t.name}</span>
+              <span className="soft">{t.tag}</span>
+              <span>{t.id === chosen ? "[x]" : "[ ]"}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {message && <p className="site-error">! {message}</p>}
+    </section>
+  );
+}
+
+function PlayBody({ live, team }: { live: LiveSession; team: MyTeam }) {
+  if (live.status === "matchups") {
+    return (
+      <section className="play-status">
+        <h1>os confrontos</h1>
+        <Matchups sessionId={live.id} mine={team.name} />
+        <p className="soft">o professor vai abrir a primeira pergunta.</p>
+      </section>
+    );
+  }
+  if (live.status === "lobby") {
+    return (
+      <>
+        {live.modifier === "rivals" && <RivalPicker live={live} />}
+        <Waiting />
+      </>
+    );
+  }
   if (live.status === "finished") {
     return (
       <Status title="fim do quiz">
@@ -155,13 +261,16 @@ function QuestionView({ live }: { live: LiveSession }) {
           <Status title="sem resposta">
             <p className="soft">sua equipe não respondeu a tempo.</p>
           </Status>
-        ) : answer.is_correct ? (
-          <Status title="acertou" inverted>
-            <p>+{answer.points} pts</p>
-          </Status>
         ) : (
-          <Status title="errou">
-            <p className="soft">fica para a próxima.</p>
+          <Status title={answer.is_correct ? "acertou" : "errou"} inverted={(answer.points ?? 0) > 0}>
+            {answer.points ? (
+              <p>
+                {answer.points > 0 ? "+" : "−"}
+                {Math.abs(answer.points)} pts
+              </p>
+            ) : (
+              <p className="soft">sem pontos nesta.</p>
+            )}
           </Status>
         )}
         <p className="soft">olhe o telão para a resposta certa.</p>

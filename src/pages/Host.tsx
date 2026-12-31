@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import Shape from "../components/Shape";
+import Matchups from "../components/Matchups";
+import ModifierIcon from "../components/ModifierIcon";
 import SitePage, { SiteLoading } from "../components/SitePage";
+import TeamMark from "../components/TeamMark";
 import { COURSES, courseName, type CourseId } from "../lib/courses";
+import { MODIFIERS, activeModifier, modifierOf, type SessionModifier } from "../lib/modifiers";
 import { supabase } from "../lib/supabase";
 import { optionStyle, useCountdown, useLiveSession } from "../lib/live";
 import type { Answer, LiveSession, Question, Quiz, Team } from "../lib/types";
@@ -52,6 +56,7 @@ type QuizWithCourse = Quiz & { semesters: { course: CourseId } };
 
 function QuizPicker({ onOpened }: { onOpened: () => void }) {
   const [quizzes, setQuizzes] = useState<QuizWithCourse[]>([]);
+  const [modifier, setModifier] = useState<SessionModifier>("none");
 
   // Quizzes das turmas ativas das duas matérias, agrupados por matéria.
   useEffect(() => {
@@ -68,7 +73,7 @@ function QuizPicker({ onOpened }: { onOpened: () => void }) {
   }, []);
 
   async function open(quizId: string) {
-    const { error } = await supabase.rpc("host_open_session", { p_quiz: quizId });
+    const { error } = await supabase.rpc("host_open_session", { p_quiz: quizId, p_modifier: modifier });
     if (error) alert(error.message);
     else onOpened();
   }
@@ -76,6 +81,20 @@ function QuizPicker({ onOpened }: { onOpened: () => void }) {
   return (
     <section className="host-section">
       <h1>escolha o quiz</h1>
+      <div className="modifier-picker" role="radiogroup" aria-label="modificador da semana">
+        <div className="muted">modificador da semana</div>
+        <ul>
+          {MODIFIERS.map((m) => (
+            <li key={m.id}>
+              <button type="button" role="radio" aria-checked={modifier === m.id} onClick={() => setModifier(m.id)}>
+                <ModifierIcon id={m.id} className="modifier-icon" />
+                <span>{m.name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="muted">{modifierOf(modifier)?.rule}</p>
+      </div>
       {quizzes.length === 0 && (
         <p className="muted">
           nenhum quiz nas turmas ativas. crie um no <Link to="/admin">admin</Link>.
@@ -138,9 +157,18 @@ function LiveHost({ live, teams }: { live: LiveSession; teams: Team[] }) {
   const isLast = index === questions.length - 1;
   const asking = live.status === "question";
 
-  const next = () => supabase.rpc("host_next", { p_session: live.id });
+  // Um clique por vez: um duplo clique em "próxima" pularia uma pergunta inteira.
+  const [pending, setPending] = useState(false);
+  async function act(rpc: "host_next" | "host_finish") {
+    if (pending) return;
+    setPending(true);
+    const { error } = await supabase.rpc(rpc, { p_session: live.id });
+    setPending(false);
+    if (error) alert(error.message);
+  }
+  const next = () => act("host_next");
+  const finish = () => act("host_finish");
   const reveal = useCallback(() => supabase.rpc("host_reveal", { p_session: live.id }), [live.id]);
-  const finish = () => supabase.rpc("host_finish", { p_session: live.id });
 
   const limit = question?.time_limit_seconds ?? 0;
   const remaining = useCountdown(asking ? live.question_started_at : null, limit);
@@ -162,17 +190,31 @@ function LiveHost({ live, teams }: { live: LiveSession; teams: Team[] }) {
       <section className="host-lobby">
         <div className="muted">sala aberta</div>
         <h1>entre pelo celular</h1>
+        <ModifierBadge modifier={live.modifier} live={live} teams={teams} />
         <p className="host-url">{joinUrl}</p>
         <p className="muted">
           {teams.length} equipes · {questions.length} perguntas
         </p>
         <div className="row">
-          <button onClick={next} disabled={questions.length === 0}>
+          <button onClick={next} disabled={questions.length === 0 || pending}>
             [ começar quiz → ]
           </button>
           <button className="secondary" onClick={finish}>
             cancelar
           </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (live.status === "matchups") {
+    return (
+      <section className="host-section">
+        <ModifierBadge modifier={live.modifier} live={live} teams={teams} />
+        <h1>os confrontos</h1>
+        <Matchups sessionId={live.id} />
+        <div className="row">
+          <button onClick={next} disabled={pending}>[ primeira pergunta → ]</button>
         </div>
       </section>
     );
@@ -188,6 +230,7 @@ function LiveHost({ live, teams }: { live: LiveSession; teams: Team[] }) {
 
   return (
     <section className="host-question">
+      <ModifierBadge modifier={live.modifier} live={live} teams={teams} />
       <div className="host-meta">
         <span className="muted">
           pergunta {pad(index + 1)}/{pad(questions.length)}
@@ -237,11 +280,46 @@ function LiveHost({ live, teams }: { live: LiveSession; teams: Team[] }) {
         <>
           <SessionScoreboard live={live} teams={teams} answers={answers} title="placar do quiz" />
           <div className="row">
-            <button onClick={next}>{isLast ? "[ encerrar quiz ]" : "[ próxima pergunta → ]"}</button>
+            <button onClick={next} disabled={pending}>{isLast ? "[ encerrar quiz ]" : "[ próxima pergunta → ]"}</button>
           </div>
         </>
       )}
     </section>
+  );
+}
+
+function ModifierBadge({ modifier, live, teams }: { modifier: SessionModifier; live: LiveSession; teams: Team[] }) {
+  const m = activeModifier(modifier);
+  const [mult, setMult] = useState(1);
+  const asking = live.status === "question" || live.status === "reveal";
+
+  // Roleta russa: só quando a pergunta sorteada abre é que o 5x aparece.
+  useEffect(() => {
+    if (modifier !== "roulette" || !asking) return setMult(1);
+    supabase.rpc("question_multiplier", { p_session: live.id }).then(({ data }) => setMult(Number(data) || 1));
+  }, [modifier, asking, live.id, live.current_position]);
+
+  if (!m) return null;
+  const challengers = teams.filter((t) => live.challenger_ids.includes(t.id)).map((t) => t.name);
+  return (
+    <p className="modifier-badge">
+      <ModifierIcon id={m.id} className="modifier-icon" />
+      <span>
+        <strong>{m.name}</strong> <span className="muted">· {m.rule}</span>
+        {modifier === "challenger" && challengers.length > 0 && (
+          <>
+            <br />
+            desafiante{challengers.length > 1 ? "s" : ""}: <strong>{challengers.join(", ")}</strong>
+          </>
+        )}
+        {mult > 1 && (
+          <>
+            <br />
+            <strong>esta pergunta vale {mult}x!</strong>
+          </>
+        )}
+      </span>
+    </p>
   );
 }
 
@@ -263,7 +341,7 @@ function TextAnswers(props: { question: Question; answers: Answer[]; teams: Team
         {answers.map((a) => (
           <li key={a.id}>
             <span className="muted">{a.is_correct ? "✓" : "×"}</span>
-            <span className="pixel-square" style={{ background: team(a.team_id)?.color }} />
+            <TeamMark logo={team(a.team_id)?.logo} color={team(a.team_id)?.color} />
             <span className="name">
               {team(a.team_id)?.name ?? "?"}: <span className="content">{a.text_answer}</span>
             </span>
@@ -281,6 +359,18 @@ function TextAnswers(props: { question: Question; answers: Answer[]; teams: Team
 function SessionScoreboard(props: { live: LiveSession; teams: Team[]; answers?: Answer[]; title: string }) {
   const { live, teams, title } = props;
   const [loaded, setLoaded] = useState<Answer[]>([]);
+  // Arqui-inimigos: o acerto de contas entra ao encerrar, então o placar final inclui os ajustes.
+  const [adjustments, setAdjustments] = useState<{ team_id: string; points: number }[]>([]);
+  const finished = live.status === "finished";
+
+  useEffect(() => {
+    if (!finished) return setAdjustments([]);
+    supabase
+      .from("point_adjustments")
+      .select("team_id, points")
+      .eq("session_id", live.id)
+      .then(({ data }) => setAdjustments(data ?? []));
+  }, [live.id, finished]);
 
   useEffect(() => {
     if (props.answers) return;
@@ -297,10 +387,12 @@ function SessionScoreboard(props: { live: LiveSession; teams: Team[]; answers?: 
       teams
         .map((t) => ({
           team: t,
-          points: answers.filter((a) => a.team_id === t.id).reduce((sum, a) => sum + a.points, 0),
+          points:
+            answers.filter((a) => a.team_id === t.id).reduce((sum, a) => sum + a.points, 0) +
+            adjustments.filter((a) => a.team_id === t.id).reduce((sum, a) => sum + a.points, 0),
         }))
         .sort((a, b) => b.points - a.points),
-    [teams, answers],
+    [teams, answers, adjustments],
   );
 
   return (
@@ -310,7 +402,7 @@ function SessionScoreboard(props: { live: LiveSession; teams: Team[]; answers?: 
         {rows.map((r, i) => (
           <li key={r.team.id}>
             <span className="muted">{pad(i + 1)}</span>
-            <span className="pixel-square" style={{ background: r.team.color }} />
+            <TeamMark logo={r.team.logo} color={r.team.color} />
             <span className="name">{r.team.name}</span>
             <span className="muted">{r.team.tag}</span>
             <span className="pts">{r.points} pts</span>

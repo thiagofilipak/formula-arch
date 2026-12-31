@@ -17,6 +17,10 @@ export default function SitePage(props: { action?: ReactNode; className?: string
           <span className="pixel-square" />
           arquiztetura
         </Link>
+        <Link to="/hall" className="site-nav-item site-nav-hall">
+          <span className="hall-long">hall da fama</span>
+          <span className="hall-short">hall</span>
+        </Link>
         <span className="site-nav-item site-nav-info">prof. thiago filipak</span>
         <button type="button" className="site-nav-item site-nav-theme" onClick={toggle}>
           [ {theme === "dark" ? "claro" : "escuro"} ]

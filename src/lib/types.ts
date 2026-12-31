@@ -1,6 +1,7 @@
 import type { CourseId } from "./courses";
+import type { SessionModifier } from "./modifiers";
 
-export type SessionStatus = "lobby" | "question" | "reveal" | "finished";
+export type SessionStatus = "lobby" | "matchups" | "question" | "reveal" | "finished";
 export type QuestionKind = "choice" | "text";
 
 export interface Semester {
@@ -8,6 +9,8 @@ export interface Semester {
   name: string;
   is_active: boolean;
   course: CourseId;
+  year: number;
+  bimester: 1 | 2;
 }
 
 export interface Team {
@@ -61,6 +64,9 @@ export interface LiveSession {
   status: SessionStatus;
   current_position: number | null;
   question_started_at: string | null;
+  modifier: SessionModifier;
+  /** Equipes desafiantes (modificador "desafiante"), fixadas ao começar. */
+  challenger_ids: string[];
 }
 
 /** Pergunta como o aluno recebe: sem gabarito até o reveal. */

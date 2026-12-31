@@ -6,6 +6,7 @@ import Login from "./pages/Login";
 import Play from "./pages/Play";
 import Host from "./pages/Host";
 import Admin from "./pages/Admin";
+import Hall from "./pages/Hall";
 import { SiteLoading, SiteMessage } from "./components/SitePage";
 
 // HashRouter porque o GitHub Pages não sabe redirecionar rotas para o index.html.
@@ -14,6 +15,7 @@ export default function App() {
     <HashRouter>
       <Routes>
         <Route path="/" element={<Ranking />} />
+        <Route path="/hall" element={<Hall />} />
         <Route path="/entrar" element={<Login />} />
         <Route path="/jogar" element={<RequireLogin><Play /></RequireLogin>} />
         <Route path="/telao" element={<RequireAdmin><Host /></RequireAdmin>} />

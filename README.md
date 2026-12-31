@@ -23,25 +23,58 @@ O gabarito e a correção ficam no banco: o aluno nunca recebe a resposta certa 
 
 **Pontuação:** acertar na hora vale os pontos máximos da pergunta (1000 por padrão), e o valor cai até a metade no fim do tempo. Errar vale 0.
 
+## Modificadores
+
+Ao abrir a sala, o professor escolhe o modificador da semana. Ele aparece no telão e no celular e muda a pontuação
+(regras em `supabase/migrations/0004` a `0006` e textos em `src/lib/modifiers.ts`):
+
+| Modificador | Regra |
+|---|---|
+| modo padrão | acertou, pontuou; quanto mais rápido, mais pontos |
+| pontos dobrados | tudo vale em dobro |
+| só vale errar | só as respostas erradas pontuam |
+| arqui-inimigos | cada equipe escolhe uma rival (quem não escolhe é sorteada ao começar; os confrontos aparecem antes da 1ª pergunta). No fim, quem pontuou mais tira 500 pontos da outra; empate não muda nada. Se duas equipes escolheram uma à outra, a que perde sofre as duas penalidades |
+| ultimato | acertar pontua; errar perde metade dos pontos máximos da pergunta |
+| desafiante | a equipe em último no ranking ao começar (empate: todas) pontua em dobro |
+| roleta russa | uma pergunta sorteada em segredo vale 5x |
+
+## Hall da fama
+
+Cada **bimestre** de uma matéria é um semestre no admin (com ano e número do bimestre). Ao fim dele, em
+**Admin → Bimestres → Encerrar e coroar**, o time com mais pontos (empate: todos os empatados) entra no hall
+(`/#/hall`) com os integrantes daquele dia. É uma cópia: editar o time, trocar o aluno de grupo ou apagar o
+semestre depois não muda o histórico. "Desfazer coroa" remove o registro (para corrigir um erro).
+Campeões de bimestres antigos entram em **Admin → Hall da fama → Lançar campeão de um bimestre anterior**, com o
+e-mail da FAG de cada integrante: o e-mail identifica o aluno, então os títulos antigos se juntam aos de hoje.
+Se o time já estiver registrado naquele bimestre (mesmo nome), os integrantes novos entram nele: dá para lançar um campeão por vez.
+No site, em cada título do aluno, um toque mostra quem era do time.
+O aluno é registrado à parte, ligado a cada time pelo qual ganhou, e recebe a premiação
+**somando todos os anos** (um aluno pode cursar uma matéria num ano e a outra dois anos depois): 1 bimestre = starchitect; 2 da mesma matéria = the double; 1 de cada =
+all-rounder; 2 de uma e 1 da outra = petit chelem; os 4 = grand chelem. O hall é público, mas só mostra nomes:
+os e-mails nunca saem do banco.
+
+## Álbum da semana
+
+O bloco no rodapé da home é a constante `ALBUM` em `src/pages/Ranking.tsx` (link do Spotify e texto curto). Troque por semana.
+
 ## Configuração (uma vez)
 
 ### 1. Supabase
 
 1. Crie um projeto em supabase.com (o plano gratuito basta).
-2. **SQL Editor**: cole e rode os arquivos de `supabase/migrations`, em ordem
-   (`0001_schema.sql`, `0002_member_names.sql`, `0003_courses.sql`). Se alguns já rodaram antes, rode só os seguintes.
+2. Aplique os arquivos de `supabase/migrations`, em ordem (`0001` a `0011`). Pelo **SQL Editor** (cole um por vez)
+   ou, com a CLI, `npx supabase link --project-ref <ref>` e `npx supabase db push --remote`.
+   Se alguns já rodaram antes, rode só os seguintes.
 3. Cadastre seu e-mail de professor como admin:
    ```sql
    insert into admins (email) values ('seu.email@fag.edu.br');
    ```
-4. **Authentication → Emails → Templates → Magic Link**: troque o corpo do e-mail para mostrar o código:
-   ```html
-   <p>Seu código do Arquiztetura: <strong>{{ .Token }}</strong></p>
-   ```
-5. **Authentication → Emails → SMTP Settings**: configure um SMTP próprio. O SMTP padrão do Supabase
-   envia poucos e-mails por hora e só para os membros do projeto, então não dá conta de uma turma.
-   [Resend](https://resend.com) e [Brevo](https://brevo.com) têm planos gratuitos que bastam.
-6. **Authentication → URL Configuration**: em *Site URL*, coloque `https://thiagofilipak.github.io/formula-arch/`.
+4. **Login por código e e-mail** (já versionado em `supabase/config.toml` e `supabase/templates/codigo.html`):
+   a Site URL, o SMTP do Resend (`arquiztetura.xyz`, remetente `nao-responda@`) e os modelos com `{{ .Token }}`.
+   Para aplicar: coloque a chave de envio do Resend em `.env.local` como `SMTP_PASS=...` e rode
+   `set -a; . ./.env.local; set +a; npx supabase config push`. O SMTP padrão do Supabase não serve para uma turma
+   (poucos e-mails por hora, só para membros do projeto), e sem SMTP próprio o plano gratuito nem deixa editar os modelos.
+5. O DNS do domínio fica na Vercel (SPF, DKIM e retorno do Resend já criados).
 
 ### 2. GitHub
 
@@ -75,3 +108,10 @@ Para trazer pontos de fora do quiz (como os da planilha antiga), use o campo **P
 - Projetos gratuitos do Supabase **pausam depois de 7 dias sem uso**. Com quiz semanal, fica no limite.
   Se pausar, é só reativar no painel. Outra saída é o plano pago.
 - Logos: coloque os arquivos em `public/logos/` e informe o nome no campo *Logo* da equipe (ex.: `2` para `2.png`), ou cole uma URL.
+
+## Ícones de time
+
+`src/lib/teamIcons.ts` tem a biblioteca: 30 figuras em 8 bits (pilares, arcos, volumes e formas desconstruídas),
+cada uma uma grade 16x16 pintada com a cor do time. No admin, em cada equipe (e no lançamento de campeões antigos)
+há um seletor de ícone; ele fica em `teams.logo` como `icon:<id>` e aparece no ranking, no telão, no celular,
+nos confrontos e no hall da fama. Para criar mais um, acrescente uma entrada (16 linhas de 16 caracteres, `#` é pixel).

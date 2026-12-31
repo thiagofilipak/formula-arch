@@ -1,0 +1,27 @@
+# Só o que está declarado aqui é enviado ao projeto (supabase config push); o resto fica como está.
+project_id = "arquiztetura"
+
+[auth]
+site_url = "https://thiagofilipak.github.io/formula-arch/"
+additional_redirect_urls = ["http://localhost:5173/formula-arch/"]
+
+# E-mail pelo Resend, com o domínio arquiztetura.xyz. A senha é uma chave do Resend só de envio,
+# lida da variável SMTP_PASS (fica em .env.local, fora do git).
+[auth.email.smtp]
+enabled = true
+host = "smtp.resend.com"
+port = 465
+user = "resend"
+pass = "env(SMTP_PASS)"
+admin_email = "nao-responda@arquiztetura.xyz"
+sender_name = "Arquiztetura"
+
+# Modelos de e-mail com o código. O primeiro acesso usa o modelo "confirmation",
+# os seguintes usam "magic_link".
+[auth.email.template.confirmation]
+subject = "Seu código do Arquiztetura"
+content_path = "./supabase/templates/codigo.html"
+
+[auth.email.template.magic_link]
+subject = "Seu código do Arquiztetura"
+content_path = "./supabase/templates/codigo.html"

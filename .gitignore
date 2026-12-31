@@ -5,3 +5,7 @@ dist
 .env
 .env.local
 *.tsbuildinfo
+supabase/.temp
+
+# notas internas (o repositório é público)
+PENDENCIAS.md
