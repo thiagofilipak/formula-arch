@@ -24,7 +24,8 @@ export const MODIFIERS = [
     name: "arqui-inimigos",
     rule:
       "cada equipe escolhe uma rival antes de começar (quem não escolher é sorteada), e os confrontos aparecem antes da primeira pergunta. " +
-      "no fim, quem pontuou mais na partida tira 500 pontos da outra: se a sua equipe vencer, a rival perde; se perder, quem perde é a sua.",
+      "no fim, basta pontuar mais que a sua rival, não que todas: se pontuar mais, ela perde 500 pontos; se pontuar menos, perde a sua equipe. " +
+      "se duas se escolherem, quem perder leva os dois descontos (1000). empate não tira nada.",
   },
   {
     id: "ultimatum",

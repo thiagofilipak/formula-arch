@@ -33,7 +33,7 @@ Ao abrir a sala, o professor escolhe o modificador da semana. Ele aparece no tel
 | modo padrão | acertou, pontuou; quanto mais rápido, mais pontos |
 | pontos dobrados | tudo vale em dobro |
 | só vale errar | só as respostas erradas pontuam |
-| arqui-inimigos | cada equipe escolhe uma rival (quem não escolhe é sorteada ao começar; os confrontos aparecem antes da 1ª pergunta). No fim, quem pontuou mais tira 500 pontos da outra; empate não muda nada. Se duas equipes escolheram uma à outra, a que perde sofre as duas penalidades |
+| arqui-inimigos | cada equipe escolhe uma rival (quem não escolhe é sorteada ao começar; os confrontos aparecem antes da 1ª pergunta). No fim, basta pontuar mais que a **própria rival** (não precisa ganhar de todas): se pontuar mais, a rival perde 500; se pontuar menos, perde a própria equipe. Empate não muda nada. Se duas equipes escolheram uma à outra, a que perde sofre as duas penalidades (1000). Só conta a pontuação daquela sessão |
 | ultimato | acertar pontua; errar perde metade dos pontos máximos da pergunta |
 | desafiante | a equipe em último no ranking ao começar (empate: todas) pontua em dobro |
 | roleta russa | uma pergunta sorteada em segredo vale 5x |
