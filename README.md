@@ -62,7 +62,7 @@ O bloco no rodapé da home é a constante `ALBUM` em `src/pages/Ranking.tsx` (li
 ### 1. Supabase
 
 1. Crie um projeto em supabase.com (o plano gratuito basta).
-2. Aplique os arquivos de `supabase/migrations`, em ordem (`0001` a `0013`). Pelo **SQL Editor** (cole um por vez)
+2. Aplique os arquivos de `supabase/migrations`, em ordem (`0001` a `0014`). Pelo **SQL Editor** (cole um por vez)
    ou, com a CLI, `npx supabase link --project-ref <ref>` e `npx supabase db push --remote`.
    Se alguns já rodaram antes, rode só os seguintes.
 3. Cadastre seu e-mail de professor como admin:

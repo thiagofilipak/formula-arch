@@ -149,6 +149,19 @@ function useSessionData(live: LiveSession) {
   return { questions, answers, loadAnswers };
 }
 
+/**
+ * Verdadeiro só depois que `key` ficou parada por `ms`. Quando a chave muda (a tela mudou), volta a falso
+ * na mesma hora, sem nenhum quadro de brecha: o que vale é comparar a chave que já "assentou" com a atual.
+ */
+function useSettled(key: string, ms = 1500) {
+  const [settledKey, setSettledKey] = useState<string | null>(null);
+  useEffect(() => {
+    const id = window.setTimeout(() => setSettledKey(key), ms);
+    return () => window.clearTimeout(id);
+  }, [key, ms]);
+  return settledKey === key;
+}
+
 function LiveHost({ live, teams }: { live: LiveSession; teams: Team[] }) {
   const { questions, answers, loadAnswers } = useSessionData(live);
   const index = questions.findIndex((q) => q.position === live.current_position);
@@ -168,6 +181,12 @@ function LiveHost({ live, teams }: { live: LiveSession; teams: Team[] }) {
   }
   const next = () => act("host_next");
   const finish = () => act("host_finish");
+  // Cada tela nova trava os botões que avançam por um instante: o segundo clique de um clique duplo cairia
+  // no botão da tela seguinte (que aparece no mesmo lugar) e atravessaria uma etapa inteira.
+  const settled = useSettled(`${live.status}:${live.current_position}`);
+  function endNow() {
+    if (window.confirm("encerrar o quiz agora? as perguntas que faltam não serão feitas.")) finish();
+  }
   // O cliente do Supabase só envia o pedido quando alguém espera a resposta: sem o await, nada vai ao servidor.
   const reveal = useCallback(async () => {
     const { error } = await supabase.rpc("host_reveal", { p_session: live.id });
@@ -200,7 +219,7 @@ function LiveHost({ live, teams }: { live: LiveSession; teams: Team[] }) {
           {teams.length} equipes · {questions.length} perguntas
         </p>
         <div className="row">
-          <button onClick={next} disabled={questions.length === 0 || pending}>
+          <button onClick={next} disabled={questions.length === 0 || pending || !settled}>
             [ começar quiz → ]
           </button>
           <button className="secondary" onClick={finish}>
@@ -218,7 +237,7 @@ function LiveHost({ live, teams }: { live: LiveSession; teams: Team[] }) {
         <h1>os confrontos</h1>
         <Matchups sessionId={live.id} />
         <div className="row">
-          <button onClick={next} disabled={pending}>[ primeira pergunta → ]</button>
+          <button onClick={next} disabled={pending || !settled}>[ primeira pergunta → ]</button>
         </div>
       </section>
     );
@@ -278,13 +297,15 @@ function LiveHost({ live, teams }: { live: LiveSession; teams: Team[] }) {
 
       {asking ? (
         <div className="row">
-          <button onClick={reveal}>[ revelar agora ]</button>
+          <button onClick={reveal} disabled={!settled}>[ revelar agora ]</button>
+          {!isLast && <button className="secondary" onClick={endNow} disabled={pending}>encerrar quiz agora</button>}
         </div>
       ) : (
         <>
           <SessionScoreboard live={live} teams={teams} answers={answers} title="placar do quiz" />
           <div className="row">
-            <button onClick={next} disabled={pending}>{isLast ? "[ encerrar quiz ]" : "[ próxima pergunta → ]"}</button>
+            <button onClick={next} disabled={pending || !settled}>{isLast ? "[ encerrar quiz ]" : "[ próxima pergunta → ]"}</button>
+            {!isLast && <button className="secondary" onClick={endNow} disabled={pending}>encerrar quiz agora</button>}
           </div>
         </>
       )}
@@ -332,7 +353,8 @@ function TextAnswers(props: { question: Question; answers: Answer[]; teams: Team
   const team = (id: string) => teams.find((t) => t.id === id);
 
   async function toggle(a: Answer) {
-    await supabase.rpc("host_set_correct", { p_answer: a.id, p_correct: !a.is_correct });
+    const { error } = await supabase.rpc("host_set_correct", { p_answer: a.id, p_correct: !a.is_correct });
+    if (error) alert(error.message);
     onChanged();
   }
 

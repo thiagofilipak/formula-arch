@@ -37,23 +37,24 @@ export function useLiveSession() {
   return { live, refresh };
 }
 
-/** Segundos restantes, usando o relógio do servidor para não depender do relógio do celular. */
+/**
+ * Segundos restantes, usando o relógio do servidor para não depender do relógio do celular.
+ *
+ * O valor é calculado a cada renderização a partir de `startedAt` e `limitSeconds`, nunca guardado em estado:
+ * um estado só se atualiza depois da renderização, e nesse intervalo a tela da pergunta nova via o tempo
+ * restante da anterior (0), o que fazia o telão revelar a pergunta 1 no instante em que ela abria.
+ */
 export function useCountdown(startedAt: string | null, limitSeconds: number, clockOffsetMs = 0) {
-  const compute = useCallback(() => {
-    if (!startedAt) return limitSeconds;
-    const elapsed = (Date.now() + clockOffsetMs - new Date(startedAt).getTime()) / 1000;
-    return Math.max(0, limitSeconds - elapsed);
-  }, [startedAt, limitSeconds, clockOffsetMs]);
-
-  const [remaining, setRemaining] = useState(compute);
+  const [, setTick] = useState(0);
 
   useEffect(() => {
-    setRemaining(compute());
-    const id = window.setInterval(() => setRemaining(compute()), 200);
+    const id = window.setInterval(() => setTick((n) => n + 1), 200);
     return () => window.clearInterval(id);
-  }, [compute]);
+  }, []);
 
-  return remaining;
+  if (!startedAt) return limitSeconds;
+  const elapsed = (Date.now() + clockOffsetMs - new Date(startedAt).getTime()) / 1000;
+  return Math.max(0, limitSeconds - elapsed);
 }
 
 /**
