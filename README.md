@@ -62,7 +62,7 @@ O bloco no rodapé da home é a constante `ALBUM` em `src/pages/Ranking.tsx` (li
 ### 1. Supabase
 
 1. Crie um projeto em supabase.com (o plano gratuito basta).
-2. Aplique os arquivos de `supabase/migrations`, em ordem (`0001` a `0011`). Pelo **SQL Editor** (cole um por vez)
+2. Aplique os arquivos de `supabase/migrations`, em ordem (`0001` a `0012`). Pelo **SQL Editor** (cole um por vez)
    ou, com a CLI, `npx supabase link --project-ref <ref>` e `npx supabase db push --remote`.
    Se alguns já rodaram antes, rode só os seguintes.
 3. Cadastre seu e-mail de professor como admin:
@@ -119,3 +119,17 @@ Para trazer pontos de fora do quiz (como os da planilha antiga), use o campo **P
 cada uma uma grade 16x16 pintada com a cor do time. No admin, em cada equipe (e no lançamento de campeões antigos)
 há um seletor de ícone; ele fica em `teams.logo` como `icon:<id>` e aparece no ranking, no telão, no celular,
 nos confrontos e no hall da fama. Para criar mais um, acrescente uma entrada (16 linhas de 16 caracteres, `#` é pixel).
+
+## Segurança
+
+O navegador mostra o endereço do Supabase e a chave `publishable`: isso é inevitável e não é segredo. O que protege os dados é o banco, em camadas:
+
+1. **Permissões de tabela mínimas** (`0012_least_privilege.sql`): visitantes não acessam nenhuma tabela; quem está logado só tem o que o site usa
+   (mapa em `src/`). Tabelas e funções novas já nascem fechadas.
+2. **Regras de linha (RLS)** em todas as tabelas: só o admin (`is_admin()`) lê e escreve; as únicas exceções públicas são funções
+   (`get_standings`, `get_team_members`, `get_hall_of_fame`).
+3. **Funções SECURITY DEFINER** para tudo o que o aluno faz (responder, escolher rival), cada uma checando quem chama.
+4. **Login só com e-mail da FAG** (código por e-mail), e o `service_role` nunca vai para o navegador nem para o repositório.
+
+Ao criar uma tabela nova, conceda de propósito só o necessário (`grant select ... to authenticated`) e ligue o RLS.
+Para conferir: rode `npx supabase db advisors --type security --linked`. Os avisos "SECURITY DEFINER executável" das funções da API são esperados.
