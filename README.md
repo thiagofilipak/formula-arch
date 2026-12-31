@@ -37,7 +37,7 @@ Ao abrir a sala, o professor escolhe o modificador da semana. Ele aparece no tel
 | ultimato | acertar pontua; errar perde metade dos pontos máximos da pergunta |
 | desafiante | a equipe em último no ranking ao começar (empate: todas) pontua em dobro |
 | roleta russa | uma pergunta sorteada em segredo vale 5x |
-| relâmpago | só a primeira equipe a enviar a resposta vale: a pergunta é dela e as outras ficam de fora (o celular delas avisa quem foi mais rápida). Acertou, leva os pontos normais (quanto mais rápido, mais); errou, a pergunta se perde para todas. O telão revela assim que a primeira resposta chega |
+| relâmpago | só a primeira equipe a enviar a resposta vale: a pergunta é dela e as outras ficam de fora (o celular delas avisa quem foi mais rápida). Acertou, leva os pontos normais (quanto mais rápido, mais); errou, a pergunta se perde para todas e a equipe que errou leva um **choque**: fica de fora da pergunta seguinte (só ela; se o professor aceitar uma resposta de texto depois, não há choque). O telão revela assim que a primeira resposta chega |
 
 ## Hall da fama
 
@@ -63,7 +63,7 @@ O bloco no rodapé da home é a constante `ALBUM` em `src/pages/Ranking.tsx` (li
 ### 1. Supabase
 
 1. Crie um projeto em supabase.com (o plano gratuito basta).
-2. Aplique os arquivos de `supabase/migrations`, em ordem (`0001` a `0015`). Pelo **SQL Editor** (cole um por vez)
+2. Aplique os arquivos de `supabase/migrations`, em ordem (`0001` a `0016`). Pelo **SQL Editor** (cole um por vez)
    ou, com a CLI, `npx supabase link --project-ref <ref>` e `npx supabase db push --remote`.
    Se alguns já rodaram antes, rode só os seguintes.
 3. Cadastre seu e-mail de professor como admin:

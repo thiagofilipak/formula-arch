@@ -199,6 +199,13 @@ function LiveHost({ live, teams }: { live: LiveSession; teams: Team[] }) {
   // Relâmpago: a equipe que enviou primeiro leva a pergunta.
   const lightning = live.modifier === "lightning";
   const winner = lightning && current.length > 0 ? (teams.find((t) => t.id === current[0].team_id)?.name ?? "uma equipe") : null;
+  // Choque: quem errou sozinho a pergunta anterior fica de fora desta (a regra de verdade está no banco).
+  const previous = index > 0 ? questions[index - 1] : null;
+  const shocked =
+    lightning && previous
+      ? teams.filter((t) => answers.some((a) => a.team_id === t.id && a.question_id === previous.id && a.is_correct === false))
+      : [];
+  const winnerWrong = lightning && current.length > 0 && current[0].is_correct === false;
 
   // Revela sozinho quando o tempo acaba ou todas as equipes respondem (uma vez por pergunta).
   const revealed = useRef<string | null>(null);
@@ -269,8 +276,13 @@ function LiveHost({ live, teams }: { live: LiveSession; teams: Team[] }) {
           </span>
         )}
         {lightning && live.status === "reveal" && (
-          <span className="muted">{winner ? `levou a pergunta: ${winner}` : "ninguém respondeu"}</span>
+          <span className="muted">
+            {winner
+              ? `levou a pergunta: ${winner}${winnerWrong ? (isLast ? " (errou)" : " (errou: choque na próxima)") : ""}`
+              : "ninguém respondeu"}
+          </span>
         )}
+        {shocked.length > 0 && <span className="muted">em choque: {shocked.map((t) => t.name).join(", ")}</span>}
         {asking && <span className="host-timer">{Math.ceil(remaining)}</span>}
       </div>
       {asking && (

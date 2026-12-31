@@ -204,6 +204,8 @@ function QuestionView({ live }: { live: LiveSession }) {
   const [message, setMessage] = useState<string | null>(null);
   // Relâmpago: nome da equipe que levou a pergunta (se não foi a minha, a minha fica de fora).
   const [taken, setTaken] = useState<string | null>(null);
+  // Relâmpago: minha equipe errou sozinha a pergunta anterior e leva um choque (fica de fora desta).
+  const [shocked, setShocked] = useState(false);
   const lightning = live.modifier === "lightning";
 
   const loadAnswer = useCallback(async () => {
@@ -222,7 +224,8 @@ function QuestionView({ live }: { live: LiveSession }) {
       if (q) setOffset(new Date(q.server_now).getTime() - Date.now());
     });
     loadAnswer();
-  }, [live.id, loadAnswer]);
+    if (lightning) supabase.rpc("lightning_shocked", { p_session: live.id }).then(({ data }) => setShocked(data === true));
+  }, [live.id, loadAnswer, lightning]);
 
   // Outro integrante pode responder pela equipe: confere de tempos em tempos.
   useEffect(() => {
@@ -244,6 +247,7 @@ function QuestionView({ live }: { live: LiveSession }) {
     });
     setBusy(false);
     if (error) setMessage(error.message);
+    else if (data === "shocked") setShocked(true);
     else if (data === "taken") setMessage(null); // a tela "tarde demais" aparece sozinha, com o nome de quem levou
     else if (data === "too_late" || data === "closed") setMessage("tempo esgotado.");
     else if (data === "invalid") setMessage("resposta inválida.");
@@ -257,7 +261,7 @@ function QuestionView({ live }: { live: LiveSession }) {
       <span className="soft">
         pergunta {String(question.number).padStart(2, "0")}/{String(question.total).padStart(2, "0")}
       </span>
-      {live.status === "question" && !answer && !taken && <span className="play-timer">{Math.ceil(remaining)}</span>}
+      {live.status === "question" && !answer && !taken && !shocked && <span className="play-timer">{Math.ceil(remaining)}</span>}
     </div>
   );
 
@@ -266,9 +270,13 @@ function QuestionView({ live }: { live: LiveSession }) {
       <>
         {meta}
         {!answer ? (
-          <Status title={taken ? "tarde demais" : "sem resposta"}>
+          <Status title={shocked ? "choque" : taken ? "tarde demais" : "sem resposta"}>
             <p className="soft">
-              {taken ? `a equipe ${taken} respondeu primeiro.` : "sua equipe não respondeu a tempo."}
+              {shocked
+                ? "sua equipe errou a pergunta anterior e ficou de fora desta."
+                : taken
+                  ? `a equipe ${taken} respondeu primeiro.`
+                  : "sua equipe não respondeu a tempo."}
             </p>
           </Status>
         ) : (
@@ -283,7 +291,22 @@ function QuestionView({ live }: { live: LiveSession }) {
             )}
           </Status>
         )}
+        {lightning && answer?.is_correct === false && question.number < question.total && (
+          <p className="soft">choque! sua equipe fica de fora da próxima pergunta.</p>
+        )}
         <p className="soft">olhe o telão para a resposta certa.</p>
+      </>
+    );
+  }
+
+  // Relâmpago: choque da pergunta anterior, a minha equipe não responde esta.
+  if (!answer && shocked) {
+    return (
+      <>
+        {meta}
+        <Status title="choque">
+          <p className="soft">sua equipe errou a pergunta anterior e fica de fora desta. aguarde a próxima.</p>
+        </Status>
       </>
     );
   }

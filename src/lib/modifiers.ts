@@ -1,7 +1,7 @@
 /**
  * Modificadores de partida: o professor escolhe um por semana e ele muda as regras.
  * O id é o que fica no banco (live_sessions.modifier); as regras em si estão em
- * supabase/migrations/0004_modifiers.sql a 0006 e 0015_lightning.sql, e os valores abaixo precisam bater com elas.
+ * supabase/migrations/0004_modifiers.sql a 0006, 0015_lightning.sql e 0016_lightning_shock.sql, e os valores abaixo precisam bater com elas.
  */
 export const MODIFIERS = [
   {
@@ -47,7 +47,7 @@ export const MODIFIERS = [
     name: "relâmpago",
     rule:
       "só a primeira equipe a enviar a resposta vale: a pergunta é dela e as outras ficam de fora. quem for mais rápido leva os pontos. " +
-      "se a primeira resposta estiver errada, a pergunta se perde para todo mundo.",
+      "se a primeira resposta estiver errada, a pergunta se perde para todo mundo e a equipe que errou leva um choque: fica de fora da pergunta seguinte.",
   },
 ] as const;
 
